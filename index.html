@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>De lista a playlist</title>
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#fff,#161718);--ink:light-dark(#17181a,#f1f1ef);--soft:light-dark(#5b5e63,#a9acb0);
+ --line:light-dark(#d9dadc,#36383b);--panel:light-dark(#ffd43b,#ffd43b);--panel-ink:#1b1a14;
+ --act:light-dark(#17181a,#f1f1ef);--act-ink:light-dark(#fff,#161718);
+ --bad:light-dark(#b3261e,#ff9d94);--ok:light-dark(#13693a,#7fd6a2)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+main{display:grid;grid-template-columns:minmax(280px,380px) minmax(0,1fr);min-height:100vh}
+aside{background:var(--panel);color:var(--panel-ink)}
+.stick{position:sticky;top:0;padding:40px 32px;display:grid;gap:20px}
+h1{font-size:40px;line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:26px;line-height:1.2;margin:0 0 8px;font-weight:650}
+p{margin:0}
+section{padding:40px clamp(20px,5vw,64px) 80px;max-width:920px}
+label{display:block;font-weight:600;font-size:15px}
+input,select,textarea,button{font:inherit;color:inherit}
+input[type=text],select{display:block;width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-top:6px;font-weight:400}
+aside input[type=text],aside select{background:#fff;color:#17181a;border-color:#1b1a14;color-scheme:light}
+textarea{display:block;width:100%;min-height:46vh;padding:16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:17px;line-height:1.7;resize:vertical;margin:20px 0 12px}
+button{min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--act);background:none;font-weight:600;cursor:pointer}
+button.main{background:var(--act);color:var(--act-ink)}
+aside button{border-color:#1b1a14}aside button.main{background:#1b1a14;color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button.link{border:0;padding:0;min-height:32px;text-decoration:underline;text-underline-offset:3px;font-weight:500;font-size:15px}
+a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid #3b6fff;outline-offset:2px}
+.soft{color:var(--soft);font-size:15px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.acts{display:grid;gap:10px}
+#msg{padding:12px 14px;border-radius:6px;background:#1b1a14;color:#fff;font-size:15px}
+progress{width:100%;height:8px;accent-color:#1b1a14}
+ol.songs{list-style:none;margin:20px 0 0;padding:0}
+ol.songs>li{display:grid;grid-template-columns:24px 128px minmax(0,1fr);gap:16px;padding:16px 0;border-top:1px solid var(--line);align-items:start}
+ol.songs img,.noimg{width:128px;aspect-ratio:16/9;object-fit:cover;border-radius:4px;display:block;background:var(--line)}
+ol.songs input[type=checkbox]{width:20px;height:20px;margin:2px 0;accent-color:#3b6fff}
+.q{font-weight:650;overflow-wrap:anywhere}.off{opacity:.5}
+.st{font-size:15px}.bad{color:var(--bad)}.ok{color:var(--ok)}
+.alt{display:flex;gap:8px;margin-top:8px}.alt input{margin:0!important}
+.steps{padding-left:22px;display:grid;gap:14px;margin:20px 0 28px}
+.steps code{background:light-dark(#eeeeec,#2a2c2e);padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
+li.now .q{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-color:#ffd43b}
+#player{display:grid;gap:8px}#player .frame{width:100%;height:210px;background:#000;border-radius:6px;overflow:hidden}
+#player iframe{display:block;width:100%;height:100%;border:0}#p-now{font-weight:650;overflow-wrap:anywhere}
+#player .row{gap:8px}#player .row button{padding:0 12px}
+.stick{max-height:100vh;overflow-y:auto}
+ul.lists{list-style:none;margin:20px 0 0;padding:0}ul.lists li{border-top:1px solid var(--line);padding:12px 0}
+@media(max-width:760px){.stick{max-height:none;overflow:visible}
+ #player{position:fixed;inset:auto 0 0;z-index:5;background:#ffd43b;padding:10px 16px max(10px,env(safe-area-inset-bottom));border-top:1px solid #1b1a14}
+ #player .frame{height:200px}#p-now{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ body.playing{padding-bottom:310px}main{display:block}.stick{position:static;padding:28px 20px}h1{font-size:34px}section{padding:28px 20px 60px}
+ ol.songs>li{grid-template-columns:24px minmax(0,1fr)}ol.songs img,.noimg{display:none}}
+</style>
+</head>
+<body>
+<main>
+<aside><div class="stick">
+  <h1>De lista a playlist</h1>
+  <p id="who"></p>
+  <div id="player" role="region" aria-label="Reproductor" hidden>
+    <div class="frame"><div id="yt"></div></div>
+    <div id="p-now"></div>
+    <div class="st" id="p-note" role="status"></div>
+    <div class="row"><button type="button" id="p-prev">Anterior</button><button type="button" id="p-next">Siguiente</button><button type="button" id="p-close" class="link">Cerrar</button></div>
+  </div>
+  <label>Nombre de la playlist<input type="text" id="name" maxlength="150" autocomplete="off"></label>
+  <button type="button" class="link" id="suggest" style="justify-self:start;margin-top:-12px">Sugerir otro nombre</button>
+  <label>Quién puede verla<select id="privacy">
+    <option value="private">Solo yo</option><option value="unlisted">Cualquiera con el enlace</option><option value="public">Todo el mundo</option></select></label>
+  <div class="acts" id="acts"></div>
+  <progress id="bar" hidden></progress>
+  <p id="msg" role="status" hidden></p>
+</div></aside>
+
+<section id="v-setup" hidden>
+  <h2>Conecta la web con Google</h2>
+  <p class="soft">Se hace una sola vez. Google pide un identificador propio para que una web pueda crear playlists en tu cuenta.</p>
+  <ol class="steps">
+    <li>Crea un proyecto en <a href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">Google Cloud</a>. Es gratis.</li>
+    <li>Activa la <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">YouTube Data API v3</a> en ese proyecto.</li>
+    <li>Configura la <a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">pantalla de acceso</a> con público «Externo» y añade tu correo como usuario de prueba.</li>
+    <li>Crea un <a href="https://console.cloud.google.com/auth/clients/create" target="_blank" rel="noopener">cliente OAuth</a> de tipo «Aplicación web». En «Orígenes autorizados de JavaScript» añade <code id="origin"></code></li>
+    <li>Copia el ID de cliente y pégalo aquí. El secreto no hace falta.</li>
+  </ol>
+  <form id="f-setup">
+    <label>ID de cliente<input type="text" id="cid" placeholder="1234-abc.apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>
+    <p class="st bad" id="cid-err" role="alert"></p>
+    <div class="row" style="margin-top:16px"><button class="main">Guardar y continuar</button></div>
+  </form>
+</section>
+
+<section id="v-edit" hidden>
+  <h2><label for="list" style="font:inherit">Pega tus canciones, una por línea</label></h2>
+  <p class="soft">Funciona mejor con «Artista - Canción». También puedes pegar enlaces de YouTube.</p>
+  <textarea id="list" spellcheck="false" placeholder="Rosalía - Malamente&#10;Radiohead - No Surprises&#10;https://youtu.be/…"></textarea>
+  <p class="soft" id="count"></p>
+</section>
+
+<section id="v-review" hidden>
+  <h2 id="r-title"></h2>
+  <p class="soft">Quita las que no quieras o elige otra versión.</p>
+  <ol class="songs" id="songs"></ol>
+</section>
+
+<section id="v-lib" hidden>
+  <h2 id="l-title"></h2>
+  <p class="soft" id="l-sub"></p>
+  <ul class="lists" id="l-list"></ul>
+</section>
+</main>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script>
+"use strict";
+// Si vas a publicar la web, puedes dejar aquí tu ID de cliente (no es secreto) y saltarte la configuración.
+const CLIENT_ID = "";
+
+const API = "https://www.googleapis.com/youtube/v3/";
+const SCOPE = "https://www.googleapis.com/auth/youtube";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { return JSON.parse(localStorage.getItem("pl:" + k)) ?? d } catch { return d } },
+  set(k, v){ try { localStorage.setItem("pl:" + k, JSON.stringify(v)) } catch {} }
+};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* rows: {q, status: pending|found|none|error, options:[{id,title,channel,thumb}], sel, on, added, unsure, err} */
+let S = Object.assign({view:"edit", text:"", name:"", privacy:"private", rows:[], playlist:null, channel:""}, store.get("state", {}));
+let clientId = CLIENT_ID || store.get("cid", "");
+let token = null, expires = 0, busy = false, stop = false, setup = !clientId;
+S.auto ??= !S.name; // true mientras el nombre lo ponga la web y no la persona
+const save = () => store.set("state", S);
+
+function el(tag, props = {}, ...kids){
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids.filter(k => k != null)); return e;
+}
+const decode = s => new DOMParser().parseFromString(s, "text/html").documentElement.textContent;
+function say(t){ $("msg").textContent = t || ""; $("msg").hidden = !t }
+
+/* ---------- Google ---------- */
+class Stop extends Error {}
+// Debe llamarse directamente desde un clic: si no, el navegador bloquea la ventana.
+let cancel = null;
+function connect(choose){
+  if (location.protocol === "file:") return Promise.reject(new Stop("Has abierto el archivo directamente y así Google no permite conectar. Abre http://localhost:8791 en el navegador."));
+  if (!choose && token && Date.now() < expires) return Promise.resolve();
+  return new Promise((ok, no) => {
+    cancel = () => no(new Stop("Conexión cancelada. Tu lista sigue aquí."));
+    if (!window.google?.accounts?.oauth2) return no(new Stop("No se ha podido cargar el acceso de Google. Revisa la conexión o el bloqueador de anuncios y recarga la página."));
+    google.accounts.oauth2.initTokenClient({
+      client_id: clientId, scope: SCOPE,
+      callback: r => {
+        if (r.error) return no(new Stop("Google no ha dado acceso (" + r.error + ")."));
+        if (!google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)) return no(new Stop("Falta el permiso para gestionar YouTube. Vuelve a conectar y marca la casilla."));
+        token = r.access_token; expires = Date.now() + (Number(r.expires_in) - 60) * 1000; ok();
+      },
+      error_callback: e => no(new Stop(e.type === "popup_failed_to_open"
+        ? "El navegador ha bloqueado la ventana de Google. Permite las ventanas emergentes y prueba otra vez."
+        : "Se ha cerrado la ventana de Google sin conectar."))
+    }).requestAccessToken({prompt: choose ? "select_account" : ""});
+  });
+}
+
+async function api(path, params, body){
+  let r;
+  try {
+    r = await fetch(API + path + "?" + new URLSearchParams(params), {
+      signal: AbortSignal.timeout(30000),
+      method: body ? "POST" : "GET",
+      headers: {Authorization: "Bearer " + token, ...(body && {"Content-Type": "application/json"})},
+      body: body && JSON.stringify(body)
+    });
+  } catch { throw Object.assign(new Error("YouTube no responde. Revisa la conexión y prueba otra vez."), {temp: true}) }
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) return j;
+  const why = j.error?.errors?.[0]?.reason || "";
+  if (r.status === 401){ token = null; throw new Stop("La conexión con Google ha caducado. Pulsa el botón para seguir donde estabas.") }
+  if (/quotaExceeded|dailyLimit/i.test(why) || (r.status === 429 && /quota/i.test(j.error?.message || "")))
+    throw new Stop("Has llegado al límite diario de YouTube. Tu progreso está guardado: vuelve mañana y pulsa el mismo botón.");
+  if (why === "youtubeSignupRequired" || why === "channelNotFound") throw new Stop("Esta cuenta aún no tiene canal de YouTube. Créalo en youtube.com y vuelve a intentarlo.");
+  if (why === "accessNotConfigured") throw new Stop("Falta activar la YouTube Data API v3 en tu proyecto de Google Cloud.");
+  if (why === "insufficientPermissions"){ token = null; throw new Stop("Falta el permiso para gestionar YouTube. Vuelve a conectar.") }
+  throw Object.assign(new Error(decode(j.error?.message || "Error " + r.status)), {
+    status: r.status, why, temp: r.status >= 500 || r.status === 409 || r.status === 429 || /rateLimit/i.test(why)});
+}
+
+async function whoami(){
+  const c = (await api("channels", {part:"snippet", mine:true})).items?.[0];
+  if (!c) throw new Stop("Esta cuenta aún no tiene canal de YouTube. Créalo en youtube.com y vuelve a intentarlo.");
+  if (S.playlist && S.playlist.channel !== c.id) throw new Stop("Esta playlist se empezó con otra cuenta. Cambia a esa cuenta o empieza una lista nueva.");
+  S.channel = c.snippet.title; S.channelId = c.id; save(); draw();
+}
+
+/* ---------- Lista ---------- */
+function videoId(s){
+  const m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:\S*&)?v=|shorts\/|live\/|embed\/))([\w-]{11})(?![\w-])/);
+  return m && m[1];
+}
+function parse(text){
+  const seen = new Set();
+  return text.split(/\r?\n/)
+    .map(l => l.replace(/\t+/g, " ").replace(/^\s*(?:\d{1,3}\s*[.)](?:-|\s)\s*|[-–•*]\s+)/, "").trim())
+    .filter(l => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
+}
+const toOption = (id, s) => ({id, title: decode(s.title), channel: decode(s.channelTitle || ""), thumb: s.thumbnails?.medium?.url || s.thumbnails?.default?.url || ""});
+
+/* ---------- Nombre sugerido ---------- */
+function names(){
+  const rows = new Map(S.rows.map(r => [r.q, r])), songs = [];
+  for (const q of parse(S.text)){
+    const r = rows.get(q), o = r?.options?.[r.sel];
+    if (r && r.status === "found" && !r.on) continue;
+    const text = videoId(q) ? o?.title : q;
+    if (!text) continue;
+    const m = text.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+    const channel = (o?.channel || "").replace(/\s+-\s+Topic$|\s*VEVO$/i, "").trim();
+    songs.push(m ? {a:m[1].trim(), b:m[2].trim()} : {a:channel, b:text, fixed:true});
+  }
+  if (!songs.length) return [];
+  // Si lo que se repite está a la derecha, la lista viene como «Canción - Artista».
+  const split = songs.filter(x => !x.fixed), uniq = k => new Set(split.map(x => x[k].toLowerCase())).size;
+  const flip = uniq("b") < uniq("a"), count = new Map();
+  for (const x of songs){
+    const artist = flip && !x.fixed ? x.b : x.a;
+    if (!artist) continue;
+    const k = artist.toLowerCase(), c = count.get(k) || {artist, n:0};
+    c.n++; count.set(k, c);
+  }
+  const top = [...count.values()].sort((x, y) => y.n - x.n).map(x => x.artist), out = [];
+  const y = w => (/^h?i(?!e)/i.test(w) ? " e " : " y ") + w;
+  if (top.length === 1) out.push("Lo mejor de " + top[0], "Solo " + top[0]);
+  else if (top.length === 2) out.push(top[0] + y(top[1]));
+  else if (top.length === 3) out.push(top[0] + ", " + top[1] + y(top[2]));
+  else if (top.length) out.push(`${top[0]}, ${top[1]} y más`, `${top[0]}, ${top[1]}, ${top[2]} y más`);
+  if (top.length > 1) out.push(top[0] + " y compañía");
+  const first = flip && !songs[0].fixed ? songs[0].a : songs[0].b, rest = songs.length - 1;
+  out.push(rest ? `${first} y ${rest} más` : first);
+  out.push("Mezcla de " + new Date().toLocaleDateString("es", {month:"long", year:"numeric"}));
+  return [...new Set(out.map(n => n.replace(/[<>]/g, "").slice(0, 150).trim()))].filter(Boolean);
+}
+function autoName(){
+  if (!S.auto || S.playlist) return;
+  $("name").value = S.name = names()[0] || "";
+}
+
+async function lookup(q){
+  const id = videoId(q);
+  if (id){
+    const v = (await api("videos", {part:"snippet", id})).items?.[0];
+    return v ? [toOption(id, v.snippet)] : [];
+  }
+  const cache = store.get("cache", {}), key = q.toLowerCase();
+  if (cache[key] && Date.now() - cache[key].t < 7 * 864e5) return cache[key].o;
+  const r = await api("search", {part:"snippet", type:"video", maxResults:5, q});
+  const o = (r.items || []).filter(i => i.id?.videoId).map(i => toOption(i.id.videoId, i.snippet));
+  cache[key] = {t: Date.now(), o}; store.set("cache", cache);
+  return o;
+}
+
+async function run(task, choose){
+  if (busy) return;
+  say(""); const ready = connect(choose);
+  busy = true; stop = false; draw();
+  if (cancel) say("Esperando a Google. Termina el acceso en la ventana que se ha abierto; puede estar detrás de esta. Si muestra un error, ciérrala y pulsa Parar.");
+  try {
+    await ready; cancel = null; say("Conectando con YouTube…");
+    await whoami(); say("");
+    if (!stop) await task();
+  }
+  catch (e){ say(e.message) }
+  finally { cancel = null; busy = false; $("bar").hidden = true; save(); draw() }
+}
+function progress(n, total){ $("bar").hidden = false; $("bar").max = total; $("bar").value = n }
+
+async function search(){
+  const todo = S.rows.filter(r => r.status === "pending" || r.status === "error");
+  for (let i = 0; i < todo.length && !stop; i++){
+    const r = todo[i]; progress(i, todo.length);
+    try {
+      r.options = await lookup(r.q); r.sel = 0; r.err = "";
+      r.status = r.options.length ? "found" : "none"; r.on = r.options.length > 0;
+    } catch (e){ if (e instanceof Stop) throw e; r.status = "error"; r.err = e.message }
+    save(); paint(r); title();
+  }
+  autoName();
+}
+
+const pending = () => S.rows.filter(r => r.on && r.status === "found" && !r.added);
+async function inPlaylist(id){
+  return !!(await api("playlistItems", {part:"id", playlistId:S.playlist.id, videoId:id})).items?.length;
+}
+async function add(r){
+  const id = r.options[r.sel].id;
+  for (let n = 0; ; n++){
+    try {
+      // Tras un fallo dudoso se comprueba antes de repetir, para no duplicar la canción.
+      if (r.unsure && await inPlaylist(id)){ r.unsure = false; return }
+      await api("playlistItems", {part:"snippet"}, {snippet:{playlistId:S.playlist.id, resourceId:{kind:"youtube#video", videoId:id}}});
+      r.unsure = false; return;
+    } catch (e){
+      if (e.temp) r.unsure = true;
+      if (!e.temp || n >= 3) throw e;
+      await sleep(1000 * 2 ** n);
+    }
+  }
+}
+async function create(){
+  if (!S.playlist){
+    const p = await api("playlists", {part:"snippet,status"}, {snippet:{title:S.name.trim()}, status:{privacyStatus:S.privacy}});
+    S.playlist = {id:p.id, channel:S.channelId}; save(); draw();
+  }
+  const todo = pending(), done = new Set(S.rows.filter(r => r.added).map(r => r.options[r.sel].id));
+  for (let i = 0; i < todo.length && !stop; i++){
+    const r = todo[i], id = r.options[r.sel].id; progress(i, todo.length);
+    try { if (!done.has(id)) await add(r); done.add(id); r.added = true; r.err = "" }
+    catch (e){
+      if (e instanceof Stop) throw e;
+      if (e.why === "playlistNotFound") throw new Stop("La playlist ya no existe en YouTube. Empieza una lista nueva.");
+      r.err = e.why === "videoNotFound" ? "Ese vídeo no está disponible. Elige otro." : "No se ha podido añadir: " + e.message;
+    }
+    save(); paint(r); title();
+  }
+}
+
+/* ---------- Reproductor ---------- */
+// Se reproduce vídeo a vídeo, así que sirve para playlists privadas y para listas aún sin crear.
+let P = {ref:null, src:"", items:[]}, errs = 0, yt = null, ytReady = false, ytLoad = null, ytId = "";
+const libNodes = new Map();
+const queue = () => P.src === "lib" ? P.items.map(x => ({ref:x, ...x}))
+  : S.rows.filter(r => r.options?.[r.sel] && (r.on || r === P.ref)).map(r => ({ref:r, ...r.options[r.sel]}));
+function loadYT(){
+  return ytLoad ??= new Promise((ok, no) => {
+    window.onYouTubeIframeAPIReady = ok;
+    const s = el("script", {src:"https://www.youtube.com/iframe_api"});
+    s.onerror = () => { ytLoad = null; s.remove(); no(new Error("No se ha podido cargar el reproductor de YouTube. Revisa la conexión o el bloqueador de anuncios.")) };
+    document.head.append(s);
+  });
+}
+function mark(){ for (const m of [nodes, libNodes]) m.forEach((li, x) => li.classList.toggle("now", x === P.ref)) }
+function play(ref, src = P.src, items = P.items){
+  P = {ref, src, items};
+  const q = queue(), i = q.findIndex(x => x.ref === ref), cur = q[i];
+  if (!cur) return;
+  $("player").hidden = false; document.body.classList.add("playing");
+  $("p-now").textContent = cur.title; $("p-note").textContent = `${i + 1} de ${q.length}`;
+  $("p-prev").disabled = i === 0; $("p-next").disabled = i === q.length - 1; mark();
+  ytId = cur.id;
+  loadYT().then(() => {
+    if (P.ref !== ref) return;
+    if (yt){ if (ytReady) yt.loadVideoById(ytId); return }
+    const first = ytId;
+    yt = new YT.Player("yt", {width:"100%", height:"100%", videoId:first, playerVars:{autoplay:1, playsinline:1, rel:0, origin:location.origin}, events:{
+      onReady(){ ytReady = true; if (!P.ref) yt.stopVideo(); else if (ytId !== first) yt.loadVideoById(ytId) },
+      onStateChange(e){ if (e.data === YT.PlayerState.PLAYING) errs = 0; if (e.data === YT.PlayerState.ENDED) step(1) },
+      onError(e){
+        if (e.data === 153){ $("p-note").textContent = "YouTube no permite reproducir desde esta dirección. Abre la web en http://localhost:8791."; return }
+        const at = P.ref, last = ++errs >= queue().length;
+        $("p-note").textContent = "Este vídeo no se puede reproducir fuera de YouTube." + (last ? "" : " Paso al siguiente.");
+        if (!last) setTimeout(() => { if (P.ref === at) step(1) }, 2000);
+      }
+    }});
+  }).catch(e => { $("p-note").textContent = e.message });
+}
+function step(d){
+  const q = queue(), n = q[q.findIndex(x => x.ref === P.ref) + d];
+  if (n) play(n.ref);
+}
+function closePlayer(){
+  P = {ref:null, src:"", items:[]}; if (ytReady) yt.stopVideo();
+  $("player").hidden = true; document.body.classList.remove("playing"); mark();
+}
+$("p-prev").onclick = () => { errs = 0; step(-1) };
+$("p-next").onclick = () => { errs = 0; step(1) };
+$("p-close").onclick = closePlayer;
+
+/* ---------- Mis playlists ---------- */
+let lib = null; // {lists, open:{id, title, items}}
+async function all(path, params){
+  const out = []; let pageToken = "";
+  do {
+    const j = await api(path, {...params, maxResults:50, ...(pageToken && {pageToken})});
+    out.push(...(j.items || [])); pageToken = j.nextPageToken || "";
+  } while (pageToken && !stop);
+  return out;
+}
+async function loadLib(){
+  const l = await all("playlists", {part:"snippet,contentDetails", mine:true});
+  lib = {lists:l.map(p => ({id:p.id, title:p.snippet.title, n:p.contentDetails.itemCount})), open:null};
+}
+async function openList(p){
+  const l = await all("playlistItems", {part:"snippet", playlistId:p.id});
+  // Los vídeos borrados o privados llegan sin canal propietario.
+  const items = l.filter(x => x.snippet.videoOwnerChannelId).map(x => ({id:x.snippet.resourceId.videoId, title:x.snippet.title, channel:x.snippet.videoOwnerChannelTitle || ""}));
+  lib.open = {...p, items}; errs = 0;
+  if (items.length) play(items[0], "lib", items);
+}
+function drawLib(){
+  const o = lib.open; libNodes.clear();
+  $("l-title").textContent = o ? o.title : "Mis playlists";
+  $("l-sub").textContent = o ? (o.items.length ? "Pulsa una canción para escucharla." : "Esta playlist no tiene vídeos disponibles.")
+    : lib.lists.length ? "Elige una para escucharla aquí." : "Todavía no tienes ninguna playlist en este canal.";
+  const line = (t, sub, f, d) => el("li", {}, el("button", {type:"button", className:"link q", style:"text-align:start", textContent:t, onclick:f, disabled:d}), el("div", {className:"soft", textContent:sub}));
+  $("l-list").replaceChildren(...(o
+    ? o.items.map(x => { const li = line(x.title, x.channel, () => { errs = 0; play(x, "lib", o.items) }); libNodes.set(x, li); return li })
+    : lib.lists.map(p => line(p.title, p.n === 1 ? "1 vídeo" : p.n + " vídeos", () => run(() => openList(p)), busy))));
+  mark();
+}
+
+/* ---------- Pantalla ---------- */
+const nodes = new Map();
+function paint(r){
+  const old = nodes.get(r), had = old?.contains(document.activeElement) && document.activeElement.dataset.k;
+  const o = r.options?.[r.sel], lock = busy || r.added;
+  const info = el("div", {className: r.on || r.status !== "found" ? "" : "off"}, el("div", {className:"q", textContent:r.q}));
+  if (o){
+    if (r.options.length > 1 && !r.added){
+      const s = el("select", {disabled:lock, ariaLabel:"Vídeo para " + r.q, onchange(){ r.sel = +s.value; r.err = ""; r.unsure = false; save(); paint(r); if (P.ref === r) play(r) }},
+        ...r.options.map((x, i) => el("option", {value:i, textContent:x.title + " · " + x.channel, selected:i === r.sel})));
+      s.dataset.k = "sel"; info.append(s);
+    } else info.append(el("div", {className:"st", textContent:o.title + " · " + o.channel}));
+  }
+  const st = r.added ? ["ok", "Añadida"] : r.err ? ["bad", r.err] : r.status === "none" ? ["bad", "Sin resultados. Pega un enlace."] : r.status === "pending" ? ["soft", "Sin buscar todavía"] : null;
+  if (st) info.append(el("div", {className:"st " + st[0], textContent:st[1]}));
+  const tools = el("div", {className:"row"});
+  if (o) tools.append(el("button", {type:"button", className:"link", textContent:"Escuchar", ariaLabel:"Escuchar " + r.q, onclick(){ errs = 0; play(r, "rows") }}));
+  if (o) tools.append(el("a", {className:"st", href:"https://www.youtube.com/watch?v=" + encodeURIComponent(o.id), target:"_blank", rel:"noopener", textContent:"Ver en YouTube"}));
+  if (!r.added){
+    const inp = el("input", {type:"text", placeholder:"https://youtu.be/…", ariaLabel:"Enlace de YouTube para " + r.q});
+    const form = el("form", {className:"alt", hidden:true, onsubmit(ev){
+      ev.preventDefault(); const id = videoId(inp.value);
+      if (!id){ inp.setCustomValidity("Ese enlace no parece un vídeo de YouTube"); inp.reportValidity(); return }
+      run(async () => {
+        const found = await lookup("https://youtu.be/" + id);
+        if (!found.length) throw new Stop("Ese vídeo no existe o es privado.");
+        Object.assign(r, {options:[found[0], ...(r.options || []).filter(x => x.id !== id)], sel:0, status:"found", on:true, err:"", unsure:false});
+      });
+    }}, inp, el("button", {textContent:"Usar"}));
+    inp.oninput = () => inp.setCustomValidity("");
+    tools.append(el("button", {type:"button", className:"link", disabled:busy, textContent:"Usar otro enlace", onclick(){ form.hidden = !form.hidden; if (!form.hidden) inp.focus() }}));
+    info.append(tools, form);
+  } else info.append(tools);
+  const chk = el("input", {type:"checkbox", checked:!!r.on, disabled:lock || r.status !== "found", ariaLabel:"Incluir " + r.q, onchange(){ r.on = chk.checked; save(); paint(r); draw(true) }});
+  chk.dataset.k = "chk";
+  const li = el("li", {}, chk, o?.thumb ? el("img", {src:o.thumb, alt:"", loading:"lazy"}) : el("div", {className:"noimg"}), info);
+  old ? old.replaceWith(li) : $("songs").append(li);
+  nodes.set(r, li); li.classList.toggle("now", P.ref === r);
+  if (had) li.querySelector(`[data-k=${had}]`)?.focus();
+}
+function title(){
+  const added = S.rows.filter(r => r.added).length, left = pending().length, found = S.rows.filter(r => r.status === "found").length;
+  $("r-title").textContent = S.playlist ? `${added} de ${added + left} canciones añadidas` : `${found} de ${S.rows.length} canciones encontradas`;
+}
+function draw(light){
+  const v = setup ? "setup" : lib ? "lib" : S.view;
+  for (const x of ["setup", "edit", "review", "lib"]) $("v-" + x).hidden = x !== v;
+  $("name").disabled = $("privacy").disabled = busy || !!S.playlist;
+  $("name").parentElement.hidden = $("privacy").parentElement.hidden = v === "lib";
+  $("suggest").hidden = v === "lib" || !!S.playlist || !names().length; $("suggest").disabled = busy;
+  $("who").textContent = S.channel ? "Canal: " + S.channel : "Pega una lista de canciones y créala en tu YouTube.";
+  const acts = [], b = (t, f, c = "", d = false) => acts.push(el("button", {type:"button", textContent:t, onclick:f, className:c, disabled:d}));
+  if (busy) b(stop ? "Parando…" : "Parar", () => { stop = true; draw(true); cancel?.() }, "", stop);
+  else if (v === "lib"){
+    if (lib.open){
+      acts.push(el("a", {href:"https://www.youtube.com/playlist?list=" + encodeURIComponent(lib.open.id), target:"_blank", rel:"noopener", textContent:"Abrir la playlist en YouTube", style:"font-weight:650"}));
+      b("Ver todas mis playlists", () => { lib.open = null; draw() });
+    }
+    b("Volver a mi lista", () => { lib = null; draw() });
+  } else if (v === "edit"){
+    b("Buscar canciones", startSearch, "main", !parse(S.text).length);
+    if (S.rows.length) b("Volver a los resultados", () => { S.view = "review"; save(); draw() });
+  } else if (v === "review"){
+    const unsearched = S.rows.filter(r => r.status === "pending" || r.status === "error").length, left = pending().length;
+    if (S.playlist) acts.push(el("a", {href:"https://www.youtube.com/playlist?list=" + encodeURIComponent(S.playlist.id), target:"_blank", rel:"noopener", textContent:"Abrir la playlist en YouTube", style:"font-weight:650"}));
+    if (left || !S.playlist) b(S.playlist ? `Añadir las ${left} que faltan` : `Crear playlist con ${left}`, startCreate, "main", !left);
+    if (S.rows.some(x => x.on && x.status === "found")) b("Reproducir la lista", () => { errs = 0; const x = S.rows.find(x => x.on && x.status === "found"); if (x) play(x, "rows") });
+    if (unsearched) b(`Buscar las ${unsearched} pendientes`, () => run(search));
+    if (S.playlist) b("Empezar otra lista", reset); else b("Editar la lista", () => { S.view = "edit"; save(); draw() });
+  }
+  if (!busy && !setup){
+    if (!lib) b("Mis playlists", () => run(loadLib), "link");
+    if (S.channel || token) b("Cambiar de cuenta", () => run(async () => { if (lib) await loadLib() }, true), "link");
+    if (!CLIENT_ID) b("Configuración de Google", () => { setup = true; draw() }, "link");
+  }
+  $("acts").replaceChildren(...acts);
+  const n = parse(S.text).length, s = parse(S.text).filter(q => !videoId(q)).length;
+  $("count").textContent = n ? `${n} ${n === 1 ? "canción" : "canciones"}.` + (s > 100 ? " YouTube permite unas 100 búsquedas al día: podrás continuar el resto mañana." : "") : "";
+  if (light === true) return title();
+  if (v === "lib") return drawLib();
+  if (v === "review"){ $("songs").replaceChildren(); nodes.clear(); S.rows.forEach(paint); title() }
+}
+function startSearch(){
+  const old = new Map(S.rows.map(r => [r.q, r]));
+  S.rows = parse(S.text).map(q => old.get(q) || {q, status:"pending", options:[], sel:0, on:false});
+  if (P.src === "rows" && !S.rows.includes(P.ref)) closePlayer();
+  S.view = "review"; save(); run(search);
+}
+function startCreate(){
+  if (!S.playlist && !S.name.trim()){ say("Ponle un nombre a la playlist."); $("name").focus(); return }
+  if (/[<>]/.test(S.name)){ say("YouTube no admite los signos < y > en el nombre."); $("name").focus(); return }
+  run(create);
+}
+function reset(){ if (P.src === "rows") closePlayer(); Object.assign(S, {view:"edit", text:"", name:"", auto:true, rows:[], playlist:null}); $("list").value = $("name").value = ""; say(""); save(); draw(); $("list").focus() }
+
+const isFile = location.protocol === "file:";
+$("origin").textContent = isFile ? "http://localhost:8791" : location.origin;
+if (isFile) say("Has abierto el archivo directamente y así Google no permite conectar. Abre la web en http://localhost:8791 o en la dirección donde la publiques.");
+autoName(); $("cid").value = clientId; $("list").value = S.text; $("name").value = S.name; $("privacy").value = S.privacy;
+$("list").oninput = e => { S.text = e.target.value; autoName(); save(); draw(true) };
+$("name").oninput = e => { S.name = e.target.value; S.auto = false; save() };
+$("suggest").onclick = () => {
+  const n = names(); S.auto = false;
+  $("name").value = S.name = n[(n.indexOf(S.name) + 1) % n.length]; say(""); save();
+};
+$("privacy").onchange = e => { S.privacy = e.target.value; save() };
+$("f-setup").onsubmit = e => {
+  e.preventDefault(); const v = $("cid").value.trim();
+  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){ $("cid-err").textContent = "El ID debe terminar en .apps.googleusercontent.com"; return }
+  $("cid-err").textContent = ""; clientId = v; token = null; store.set("cid", v); setup = false; draw();
+};
+draw();
+</script>
+</body>
+</html>
