@@ -277,7 +277,7 @@ function parse(text){
     .map(l => l.replace(/\t+/g, " ").replace(/^\s*(?:\d{1,3}\s*[.)](?:-|\s)\s*|[-–•*]\s+)/, "").trim())
     .filter(l => l && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
 }
-const toOption = (id, s) => ({id, title: decode(s.title), channel: decode(s.channelTitle || ""), thumb: s.thumbnails?.medium?.url || s.thumbnails?.default?.url || ""});
+const toOption = (id, s) => ({id, title: decode(s.title), channel: decode(s.channelTitle || ""), thumb: s.thumbnails?.medium?.url || s.thumbnails?.default?.url || "", date: s.publishedAt || ""});
 
 /* ---------- Nombre sugerido ---------- */
 function names(){
@@ -320,6 +320,16 @@ function names(){
 function autoName(){
   if (S.mode === "ask" || !S.auto || S.playlist) return;
   $("name").value = S.name = names()[0] || "";
+}
+
+// Las listas guardadas antes de mostrar fechas no la tienen: se pide aparte, sin gastar búsquedas.
+const undated = () => S.rows.flatMap(r => r.options || []).filter(o => o.date === undefined);
+async function addDates(){
+  const list = undated();
+  for (let i = 0; i < list.length; i += 50){
+    const part = list.slice(i, i + 50), d = new Map(((await api("videos", {part:"snippet", id:[...new Set(part.map(o => o.id))].join(",")})).items || []).map(v => [v.id, v.snippet.publishedAt]));
+    for (const o of part) o.date = d.get(o.id) || "";
+  }
 }
 
 async function lookup(q){
@@ -623,7 +633,7 @@ async function run(task, {choose = false, channel = false} = {}){
   if (cancel) say("Esperando a Google. Termina el acceso en la ventana que se ha abierto; puede estar detrás de esta. Si muestra un error, ciérrala y pulsa Parar.");
   try {
     await ready; cancel = null; say("Conectando con YouTube…");
-    await whoami(channel); say("");
+    await whoami(channel); await addDates(); say("");
     if (!stop) await task();
   }
   catch (e){ say(e.message) }
@@ -755,9 +765,9 @@ async function loadLib(){
   lib = {lists:l.map(p => ({id:p.id, title:p.snippet.title, n:p.contentDetails.itemCount})), open:null};
 }
 async function openList(p){
-  const l = await all("playlistItems", {part:"snippet", playlistId:p.id});
+  const l = await all("playlistItems", {part:"snippet,contentDetails", playlistId:p.id});
   // Los vídeos borrados o privados llegan sin canal propietario.
-  const items = l.filter(x => x.snippet.videoOwnerChannelId).map(x => ({id:x.snippet.resourceId.videoId, title:x.snippet.title, channel:x.snippet.videoOwnerChannelTitle || ""}));
+  const items = l.filter(x => x.snippet.videoOwnerChannelId).map(x => ({id:x.snippet.resourceId.videoId, title:x.snippet.title, channel:x.snippet.videoOwnerChannelTitle || "", date:x.contentDetails?.videoPublishedAt || ""}));
   lib.open = {...p, items}; errs = 0;
   if (items.length) play(items[0], "lib", items);
 }
@@ -768,7 +778,7 @@ function drawLib(){
     : lib.lists.length ? "Elige una para escucharla aquí." : "Todavía no tienes ninguna playlist en este canal.";
   const line = (t, sub, f, d) => el("li", {}, el("button", {type:"button", className:"link q", style:"text-align:start", textContent:t, onclick:f, disabled:d}), el("div", {className:"soft", textContent:sub}));
   $("l-list").replaceChildren(...(o
-    ? o.items.map(x => { const li = line(x.title, x.channel, () => { errs = 0; play(x, "lib", o.items) }); libNodes.set(x, li); return li })
+    ? o.items.map(x => { const li = line(x.title, [x.channel, day(x.date)].filter(Boolean).join(" · "), () => { errs = 0; play(x, "lib", o.items) }); libNodes.set(x, li); return li })
     : lib.lists.map(p => line(p.title, p.n === 1 ? "1 vídeo" : p.n + " vídeos", () => run(() => openList(p), {channel:true}), busy))));
   mark();
 }
@@ -784,7 +794,8 @@ function paint(r){
       const s = el("select", {disabled:lock, ariaLabel:"Vídeo para " + r.q, onchange(){ r.sel = +s.value; r.err = ""; r.unsure = false; save(); paint(r); if (P.ref === r) play(r) }},
         ...r.options.map((x, i) => el("option", {value:i, textContent:x.title + " · " + x.channel, selected:i === r.sel})));
       s.dataset.k = "sel"; info.append(s);
-    } else info.append(el("div", {className:"st", textContent:o.short ? [o.channel, day(o.date)].filter(Boolean).join(" · ") : o.title + " · " + o.channel}));
+      if (o.date) info.append(el("div", {className:"st soft", textContent:"Publicado el " + day(o.date)}));
+    } else info.append(el("div", {className:"st", textContent:o.short ? [o.channel, day(o.date)].filter(Boolean).join(" · ") : [o.title, o.channel, day(o.date)].filter(Boolean).join(" · ")}));
   }
   const st = r.added ? ["ok", "Añadida"] : r.err ? ["bad", r.err] : r.status === "none" ? ["bad", "Sin resultados. Pega un enlace."] : r.status === "pending" ? ["soft", "Sin buscar todavía"] : null;
   if (st) info.append(el("div", {className:"st " + st[0], textContent:st[1]}));
@@ -848,6 +859,7 @@ function draw(light){
     if (S.playlist) acts.push(el("a", {href:"https://www.youtube.com/playlist?list=" + encodeURIComponent(S.playlist.id), target:"_blank", rel:"noopener", textContent:"Abrir la playlist en YouTube", style:"font-weight:650"}));
     if (left || !S.playlist) b(S.playlist ? `Añadir las ${left} que faltan` : `Crear playlist con ${left}`, startCreate, S.channel ? "main" : "", !left);
     if (S.rows.some(x => x.on && x.status === "found")) b("Reproducir la lista", () => { errs = 0; const x = S.rows.find(x => x.on && x.status === "found"); if (x) play(x, "rows") }, S.channel ? "" : "main");
+    if (undated().length) b("Mostrar las fechas", () => run(async () => {}));
     if (unsearched) b(`Buscar las ${unsearched} pendientes`, () => run(search));
     if (S.kind === "shorts" && S.more) b("Buscar más shorts", () => run(() => shortsPage(true)));
     if (S.playlist) b("Empezar otra lista", reset); else b(S.mode === "ask" ? "Pedir otra lista" : S.kind === "shorts" ? "Cambiar de tema" : "Editar la lista", () => { S.view = "edit"; save(); draw() });
