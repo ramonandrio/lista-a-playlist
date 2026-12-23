@@ -63,15 +63,15 @@ ul.lists{list-style:none;margin:20px 0 0;padding:0}ul.lists li{border-top:1px so
  #player .frame,#player.tall .frame{position:absolute;left:12px;top:10px;width:200px;height:200px;max-width:none;margin:0}
  #p-now{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px;line-height:1.3}
  #p-size{display:block}#player:not(.big) #p-note{margin-bottom:auto}
- #player:not(.big) :is(#p-prev,#p-feel,#p-app){display:none}
- #player:not(.big) .row button:not(.link){width:100%;min-height:40px}#player:not(.big) #p-close{min-height:28px}#player:not(.big) .row{gap:6px}
+ #player:not(.big) :is(#p-prev,#p-feel,#p-app,#p-subs){display:none}
+ #player:not(.big) .row button:not(.link){width:100%;min-height:40px}#player:not(.big) #p-close,#p-subs{min-height:28px}#player:not(.big) .row{gap:6px}
  body.playing{padding-bottom:222px}
  /* Ampliado: ocupa la pantalla, con el vídeo lo más grande posible. */
  #player.big{inset:0;height:100vh;height:100dvh;display:flex;flex-direction:column;gap:6px;background:#111;color:#f1f1ef;border:0;padding:0 0 max(10px,env(safe-area-inset-bottom))}
  #player.big .frame{position:static;flex:1;width:100%;height:auto;min-height:200px;border-radius:0}
  #player.big>:not(.frame){margin:0 14px;align-self:stretch}#player.big #p-now{-webkit-line-clamp:1}
- #player.big button,#player.big #p-rate{border-color:#f1f1ef}#player.big #p-rate{color:#f1f1ef;background:#111;color-scheme:dark}#player.big button.link{margin-left:auto}#player.big #p-feel button[aria-pressed=true]{background:#f1f1ef;color:#111}
- #p-close{min-height:28px}
+ #player.big button,#player.big #p-rate{border-color:#f1f1ef}#player.big #p-rate{color:#f1f1ef;background:#111;color-scheme:dark}#player.big #p-close{margin-left:auto}#player.big #p-feel button[aria-pressed=true]{background:#f1f1ef;color:#111}
+ #p-close,#p-subs{min-height:28px}
  body.big{overflow:hidden}
  #songs .row{gap:0 14px}
  main{display:block}.stick{position:static;padding:28px 20px}h1{font-size:34px}section{padding:28px 20px 60px}
@@ -89,7 +89,7 @@ ul.lists{list-style:none;margin:20px 0 0;padding:0}ul.lists li{border-top:1px so
     <div class="st" id="p-note" role="status"></div>
     <div class="row"><button type="button" id="p-prev">Anterior</button><button type="button" id="p-next">Siguiente</button><button type="button" id="p-size">Ampliar</button></div>
     <div class="row" id="p-feel"><button type="button" id="p-like">Me gusta</button><button type="button" id="p-dislike">No me gusta</button><select id="p-rate" aria-label="Velocidad"><option value="0.75">0,75×</option><option value="1">1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option><option value="1.75">1,75×</option><option value="2">2×</option></select></div>
-    <div class="row" id="p-more"><a class="st" id="p-app" target="_blank" rel="noopener">Seguir en YouTube</a><button type="button" id="p-close" class="link">Cerrar</button></div>
+    <div class="row" id="p-more"><a class="st" id="p-app" target="_blank" rel="noopener">Seguir en YouTube</a><button type="button" id="p-subs" class="link">Subtítulos</button><button type="button" id="p-close" class="link">Cerrar</button></div>
   </div>
   <label>Nombre de la playlist<input type="text" id="name" maxlength="150" autocomplete="off"></label>
   <button type="button" class="link" id="suggest" style="justify-self:start;margin-top:-12px">Sugerir otro nombre</button>
@@ -800,13 +800,35 @@ const rate = () => store.get(rateKey(), 1);
 const drawRate = () => { $("p-rate").value = rate() };
 function applyRate(){ if (yt.getPlaybackRate() !== rate()) yt.setPlaybackRate(rate()); ratedId = ytId }
 $("p-rate").onchange = () => { store.set(rateKey(), Number($("p-rate").value)); if (ytReady) yt.setPlaybackRate(rate()) };
+// Subtítulos en español: los del vídeo si existen y, si no, traducidos por YouTube. De entrada, solo en los shorts.
+// YouTube no documenta estas opciones del reproductor: si dejan de funcionar, el vídeo sigue sin subtítulos.
+let subbed = "", subTimer = 0;
+const subsKey = () => $("player").classList.contains("tall") ? "subs:shorts" : "subs:songs";
+const subsOn = () => store.get(subsKey(), $("player").classList.contains("tall"));
+function drawSubs(){ $("p-subs").textContent = "Subtítulos: " + (subsOn() ? "sí" : "no") }
+function applySubs(tries = 8){
+  clearTimeout(subTimer); const id = ytId;
+  if (!ytReady || subbed === id) return;
+  try {
+    if (!subsOn()){ yt.unloadModule("captions"); subbed = id; return }
+    yt.loadModule("captions");
+    const list = yt.getOption("captions", "tracklist") || [];
+    if (list.length && yt.getVideoData().video_id === id){
+      const own = list.find(t => /^es/.test(t.languageCode)), from = own || list.find(t => /^en/.test(t.languageCode)) || list[0];
+      yt.setOption("captions", "track", own ? {languageCode:own.languageCode} : {languageCode:from.languageCode, translationLanguage:{languageCode:"es", languageName:"Español"}});
+      subbed = id; return;
+    }
+  } catch {}
+  if (tries) subTimer = setTimeout(() => { if (ytId === id) applySubs(tries - 1) }, 700);
+}
+$("p-subs").onclick = () => { store.set(subsKey(), !subsOn()); subbed = ""; drawSubs(); applySubs() };
 function mark(){ for (const m of [nodes, libNodes]) m.forEach((li, x) => li.classList.toggle("now", x === P.ref)) }
 function play(ref, src = P.src, items = P.items){
   P = {ref, src, items};
   const q = queue(), i = q.findIndex(x => x.ref === ref), cur = q[i];
   if (!cur) return;
   $("player").classList.toggle("tall", !!cur.short); document.body.classList.toggle("tall", !!cur.short);
-  setSize(store.get(sizeKey(), !!cur.short)); drawRate(); ratedId = "";
+  setSize(store.get(sizeKey(), !!cur.short)); drawRate(); drawSubs(); ratedId = subbed = "";
   $("player").hidden = false; document.body.classList.add("playing");
   $("p-now").textContent = cur.title; position(); mark(); drawFeel();
   ytId = cur.id;
@@ -814,9 +836,9 @@ function play(ref, src = P.src, items = P.items){
     if (P.ref !== ref) return;
     if (yt){ if (ytReady){ yt.loadVideoById(ytId); watch() } return }
     const first = ytId;
-    yt = new YT.Player("yt", {width:"100%", height:"100%", videoId:first, playerVars:{autoplay:1, playsinline:1, rel:0, origin:location.origin}, events:{
+    yt = new YT.Player("yt", {width:"100%", height:"100%", videoId:first, playerVars:{autoplay:1, playsinline:1, rel:0, hl:"es", cc_lang_pref:"es", origin:location.origin}, events:{
       onReady(){ ytReady = true; if (!P.ref) yt.stopVideo(); else { if (ytId !== first) yt.loadVideoById(ytId); watch() } },
-      onStateChange(e){ if (e.data === YT.PlayerState.PLAYING){ errs = 0; clearTimeout(nudge); position(); awake(true); if (ratedId !== ytId) applyRate() }
+      onStateChange(e){ if (e.data === YT.PlayerState.PLAYING){ errs = 0; clearTimeout(nudge); position(); awake(true); if (ratedId !== ytId) applyRate(); applySubs() }
         if (e.data === YT.PlayerState.PAUSED && !document.hidden) awake(false);
         if (e.data === YT.PlayerState.ENDED){ if (P.src === "rows") feel(P.ref, 1); step(1) } },
       // Si la cambias en el menú de YouTube, también se recuerda.
@@ -843,7 +865,7 @@ function step(d){
   else if (d > 0){ awake(false); $("p-note").textContent = "Fin de la lista." }
 }
 function closePlayer(){
-  clearTimeout(nudge); awake(false);
+  clearTimeout(nudge); clearTimeout(subTimer); awake(false);
   P = {ref:null, src:"", items:[]}; if (ytReady) yt.stopVideo();
   $("player").hidden = true; document.body.classList.remove("playing", "big"); mark();
 }
