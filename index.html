@@ -184,19 +184,25 @@ async function api(path, params, body){
   if (r.status === 401){ token = null; throw new Stop("La conexión con Google ha caducado. Pulsa el botón para seguir donde estabas.") }
   if (/quotaExceeded|dailyLimit/i.test(why) || (r.status === 429 && /quota/i.test(j.error?.message || "")))
     throw new Stop("Has llegado al límite diario de YouTube. Tu progreso está guardado: vuelve mañana y pulsa el mismo botón.");
-  if (why === "youtubeSignupRequired" || why === "channelNotFound") throw new Stop("Esta cuenta aún no tiene canal de YouTube. Créalo en youtube.com y vuelve a intentarlo.");
+  if (why === "youtubeSignupRequired" || why === "channelNotFound") throw Object.assign(new Stop(NO_CHANNEL), {noChannel:true});
   if (why === "accessNotConfigured") throw new Stop("Falta activar la YouTube Data API v3 en tu proyecto de Google Cloud.");
   if (why === "insufficientPermissions"){ token = null; throw new Stop("Falta el permiso para gestionar YouTube. Vuelve a conectar.") }
   throw Object.assign(new Error(decode(j.error?.message || "Error " + r.status)), {
     status: r.status, why, temp: r.status >= 500 || r.status === 409 || r.status === 429 || /rateLimit/i.test(why)});
 }
 
-async function whoami(){
-  const c = (await api("channels", {part:"snippet", mine:true})).items?.[0];
-  if (!c) throw new Stop("Esta cuenta aún no tiene canal de YouTube. Créalo en youtube.com y vuelve a intentarlo.");
-  if (S.playlist && S.playlist.channel !== c.id) throw new Stop("Esta playlist se empezó con otra cuenta. Cambia a esa cuenta o empieza una lista nueva.");
-  S.channel = c.snippet.title; S.channelId = c.id; save(); draw();
+// El canal solo hace falta para guardar o leer playlists; buscar y reproducir funciona sin él.
+const NO_CHANNEL = "Para guardar o ver playlists, esta cuenta necesita un canal de YouTube. Créalo en youtube.com/create_channel. Mientras tanto, puedes buscar canciones y reproducirlas aquí.";
+async function whoami(need){
+  let c;
+  try { c = (await api("channels", {part:"snippet", mine:true})).items?.[0] }
+  catch (e){ if (!e.noChannel) throw e }
+  S.channel = c?.snippet.title || ""; S.channelId = c?.id || ""; save(); draw();
+  if (!need) return;
+  if (!c) throw new Stop(NO_CHANNEL);
+  if (otherAccount(c)) throw new Stop("Esta playlist se empezó con otra cuenta. Cambia a esa cuenta o empieza una lista nueva.");
 }
+const otherAccount = c => !lib && S.playlist && S.playlist.channel !== c.id;
 
 /* ---------- Lista ---------- */
 function videoId(s){
@@ -264,14 +270,14 @@ async function lookup(q){
   return o;
 }
 
-async function run(task, choose){
+async function run(task, {choose = false, channel = false} = {}){
   if (busy) return;
   say(""); const ready = connect(choose);
   busy = true; stop = false; draw();
   if (cancel) say("Esperando a Google. Termina el acceso en la ventana que se ha abierto; puede estar detrás de esta. Si muestra un error, ciérrala y pulsa Parar.");
   try {
     await ready; cancel = null; say("Conectando con YouTube…");
-    await whoami(); say("");
+    await whoami(channel); say("");
     if (!stop) await task();
   }
   catch (e){ say(e.message) }
@@ -409,7 +415,7 @@ function drawLib(){
   const line = (t, sub, f, d) => el("li", {}, el("button", {type:"button", className:"link q", style:"text-align:start", textContent:t, onclick:f, disabled:d}), el("div", {className:"soft", textContent:sub}));
   $("l-list").replaceChildren(...(o
     ? o.items.map(x => { const li = line(x.title, x.channel, () => { errs = 0; play(x, "lib", o.items) }); libNodes.set(x, li); return li })
-    : lib.lists.map(p => line(p.title, p.n === 1 ? "1 vídeo" : p.n + " vídeos", () => run(() => openList(p)), busy))));
+    : lib.lists.map(p => line(p.title, p.n === 1 ? "1 vídeo" : p.n + " vídeos", () => run(() => openList(p), {channel:true}), busy))));
   mark();
 }
 
@@ -478,14 +484,14 @@ function draw(light){
   } else if (v === "review"){
     const unsearched = S.rows.filter(r => r.status === "pending" || r.status === "error").length, left = pending().length;
     if (S.playlist) acts.push(el("a", {href:"https://www.youtube.com/playlist?list=" + encodeURIComponent(S.playlist.id), target:"_blank", rel:"noopener", textContent:"Abrir la playlist en YouTube", style:"font-weight:650"}));
-    if (left || !S.playlist) b(S.playlist ? `Añadir las ${left} que faltan` : `Crear playlist con ${left}`, startCreate, "main", !left);
-    if (S.rows.some(x => x.on && x.status === "found")) b("Reproducir la lista", () => { errs = 0; const x = S.rows.find(x => x.on && x.status === "found"); if (x) play(x, "rows") });
+    if (left || !S.playlist) b(S.playlist ? `Añadir las ${left} que faltan` : `Crear playlist con ${left}`, startCreate, S.channel ? "main" : "", !left);
+    if (S.rows.some(x => x.on && x.status === "found")) b("Reproducir la lista", () => { errs = 0; const x = S.rows.find(x => x.on && x.status === "found"); if (x) play(x, "rows") }, S.channel ? "" : "main");
     if (unsearched) b(`Buscar las ${unsearched} pendientes`, () => run(search));
     if (S.playlist) b("Empezar otra lista", reset); else b("Editar la lista", () => { S.view = "edit"; save(); draw() });
   }
   if (!busy && !setup){
-    if (!lib) b("Mis playlists", () => run(loadLib), "link");
-    if (S.channel || token) b("Cambiar de cuenta", () => run(async () => { if (lib) await loadLib() }, true), "link");
+    if (!lib) b("Mis playlists", () => run(loadLib, {channel:true}), "link");
+    if (S.channel || token) b("Cambiar de cuenta", () => run(async () => { if (lib) await loadLib() }, {choose:true, channel:!!lib}), "link");
     if (!CLIENT_ID) b("Configuración de Google", () => { setup = true; draw() }, "link");
   }
   $("acts").replaceChildren(...acts);
@@ -504,7 +510,7 @@ function startSearch(){
 function startCreate(){
   if (!S.playlist && !S.name.trim()){ say("Ponle un nombre a la playlist."); $("name").focus(); return }
   if (/[<>]/.test(S.name)){ say("YouTube no admite los signos < y > en el nombre."); $("name").focus(); return }
-  run(create);
+  run(create, {channel:true});
 }
 function reset(){ if (P.src === "rows") closePlayer(); Object.assign(S, {view:"edit", text:"", name:"", auto:true, rows:[], playlist:null}); $("list").value = $("name").value = ""; say(""); save(); draw(); $("list").focus() }
 
