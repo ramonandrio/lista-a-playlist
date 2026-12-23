@@ -79,6 +79,11 @@ ul.lists{list-style:none;margin:20px 0 0;padding:0}ul.lists li{border-top:1px so
   <div class="acts" id="acts"></div>
   <progress id="bar" hidden></progress>
   <p id="msg" role="status" hidden></p>
+  <div id="quota" class="st" hidden>
+    <div id="q-text"></div>
+    <progress id="q-bar" max="100" aria-label="Búsquedas de YouTube usadas hoy"></progress>
+    <div id="q-more"></div>
+  </div>
 </div></aside>
 
 <section id="v-setup" hidden>
@@ -198,6 +203,20 @@ function connect(choose){
   });
 }
 
+/* YouTube no informa de las búsquedas que quedan: se cuentan aquí, por día del Pacífico, que es cuando se renueva el límite. */
+const SEARCHES = 100;
+const pacific = () => Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone:"America/Los_Angeles", hourCycle:"h23", year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit"}).formatToParts(new Date()).map(p => [p.type, p.value]));
+const today = () => { const p = pacific(); return `${p.year}-${p.month}-${p.day}` };
+function used(){ const q = store.get("quota", null); return q && q.day === today() && q.cid === clientId ? q.n : 0 }
+function spend(n){ store.set("quota", {day:today(), cid:clientId, n:Math.min(SEARCHES, n)}); drawQuota() }
+function drawQuota(){
+  const n = used(), left = SEARCHES - n, p = pacific();
+  const reset = new Date(Date.now() + (1440 - p.hour * 60 - p.minute) * 6e4).toLocaleTimeString("es", {hour:"2-digit", minute:"2-digit"});
+  $("quota").hidden = setup;
+  $("q-text").textContent = left ? `Búsquedas de hoy: ${n} de ${SEARCHES}. ${left === 1 ? "Queda 1" : "Quedan " + left}.` : "No quedan búsquedas por hoy.";
+  $("q-bar").value = n; $("q-more").textContent = "Se renuevan a las " + reset + ".";
+}
+
 async function api(path, params, body){
   let r;
   try {
@@ -209,11 +228,14 @@ async function api(path, params, body){
     });
   } catch { throw Object.assign(new Error("YouTube no responde. Revisa la conexión y prueba otra vez."), {temp: true}) }
   const j = await r.json().catch(() => ({}));
+  if (path === "search" && r.status !== 401) spend(used() + 1);
   if (r.ok) return j;
   const why = j.error?.errors?.[0]?.reason || "";
   if (r.status === 401){ token = null; throw new Stop("La conexión con Google ha caducado. Pulsa el botón para seguir donde estabas.") }
-  if (/quotaExceeded|dailyLimit/i.test(why) || (r.status === 429 && /quota/i.test(j.error?.message || "")))
+  if (/quotaExceeded|dailyLimit/i.test(why) || (r.status === 429 && /quota/i.test(j.error?.message || ""))){
+    if (path === "search") spend(SEARCHES);
     throw new Stop("Has llegado al límite diario de YouTube. Tu progreso está guardado: vuelve mañana y pulsa el mismo botón.");
+  }
   if (why === "youtubeSignupRequired" || why === "channelNotFound") throw Object.assign(new Stop(NO_CHANNEL), {noChannel:true});
   if (why === "accessNotConfigured") throw new Stop("Falta activar la YouTube Data API v3 en tu proyecto de Google Cloud.");
   if (why === "insufficientPermissions"){ token = null; throw new Stop("Falta el permiso para gestionar YouTube. Vuelve a conectar.") }
@@ -734,12 +756,12 @@ function draw(light){
     if (S.channel || token) b("Cambiar de cuenta", () => run(async () => { if (lib) await loadLib() }, {choose:true, channel:!!lib}), "link");
     b("Configuración", () => { setup = true; draw(); drawModels() }, "link");
   }
-  $("acts").replaceChildren(...acts);
+  $("acts").replaceChildren(...acts); drawQuota();
   for (const m of MODES){ $("t-" + m).hidden = S.mode !== m; $("m-" + m).ariaPressed = String(S.mode === m); $("m-" + m).disabled = busy }
   $("ask-go").disabled = busy || !S.ask.trim();
   $("ask").disabled = $("mic").disabled = $("topic").disabled = $("order").disabled = busy;
   const n = parse(S.text).length, s = parse(S.text).filter(q => !videoId(q)).length;
-  $("count").textContent = n ? `${n} ${n === 1 ? "canción" : "canciones"}.` + (s > 100 ? " YouTube permite unas 100 búsquedas al día: podrás continuar el resto mañana." : "") : "";
+  $("count").textContent = n ? `${n} ${n === 1 ? "canción" : "canciones"}.` + (s > SEARCHES - used() ? ` Hoy te quedan ${SEARCHES - used()} búsquedas: podrás continuar el resto mañana.` : "") : "";
   if (light === true) return title();
   if (v === "lib") return drawLib();
   if (v === "review"){ $("songs").replaceChildren(); nodes.clear(); S.rows.forEach(paint); title() }
@@ -803,6 +825,8 @@ $("f-setup").onsubmit = e => {
   if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){ $("cid-err").textContent = "El ID debe terminar en .apps.googleusercontent.com"; return }
   $("cid-err").textContent = ""; clientId = v; token = null; store.set("cid", v); setup = false; draw();
 };
+document.addEventListener("visibilitychange", () => { if (!document.hidden) drawQuota() });
+addEventListener("storage", e => { if (e.key === "pl:quota") drawQuota() });
 draw(); if (setup && apiKey) drawModels();
 </script>
 </body>
