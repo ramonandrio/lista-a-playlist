@@ -22,7 +22,7 @@ p{margin:0}
 section{padding:40px clamp(20px,5vw,64px) 80px;max-width:920px}
 label{display:block;font-weight:600;font-size:15px}
 input,select,textarea,button{font:inherit;color:inherit}
-input[type=text],select{display:block;width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-top:6px;font-weight:400}
+input[type=text],input[type=password],select{display:block;width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);margin-top:6px;font-weight:400}
 aside input[type=text],aside select{background:#fff;color:#17181a;border-color:#1b1a14;color-scheme:light}
 textarea{display:block;width:100%;min-height:46vh;padding:16px;border:1px solid var(--line);border-radius:6px;background:var(--bg);font-size:17px;line-height:1.7;resize:vertical;margin:20px 0 12px}
 button{min-height:44px;padding:0 18px;border-radius:6px;border:1px solid var(--act);background:none;font-weight:600;cursor:pointer}
@@ -45,6 +45,9 @@ ol.songs input[type=checkbox]{width:20px;height:20px;margin:2px 0;accent-color:#
 .alt{display:flex;gap:8px;margin-top:8px}.alt input{margin:0!important}
 .steps{padding-left:22px;display:grid;gap:14px;margin:20px 0 28px}
 .steps code{background:light-dark(#eeeeec,#2a2c2e);padding:2px 6px;border-radius:4px;overflow-wrap:anywhere}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:28px}.tabs button[aria-pressed=true]{background:var(--act);color:var(--act-ink)}
+#player.tall .frame{height:min(56vh,520px);max-width:320px;margin-inline:auto}
+textarea.short{min-height:130px}
 li.now .q{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:4px;text-decoration-color:#ffd43b}
 #player{display:grid;gap:8px}#player .frame{width:100%;height:210px;background:#000;border-radius:6px;overflow:hidden}
 #player iframe{display:block;width:100%;height:100%;border:0}#p-now{font-weight:650;overflow-wrap:anywhere}
@@ -53,7 +56,7 @@ li.now .q{text-decoration:underline;text-decoration-thickness:3px;text-underline
 ul.lists{list-style:none;margin:20px 0 0;padding:0}ul.lists li{border-top:1px solid var(--line);padding:12px 0}
 @media(max-width:760px){.stick{max-height:none;overflow:visible}
  #player{position:fixed;inset:auto 0 0;z-index:5;background:#ffd43b;padding:10px 16px max(10px,env(safe-area-inset-bottom));border-top:1px solid #1b1a14}
- #player .frame{height:200px}#p-now{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #player .frame{height:200px}#player.tall .frame{height:48vh}body.playing.tall{padding-bottom:calc(48vh + 130px)}#p-now{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  body.playing{padding-bottom:310px}main{display:block}.stick{position:static;padding:28px 20px}h1{font-size:34px}section{padding:28px 20px 60px}
  ol.songs>li{grid-template-columns:24px minmax(0,1fr)}ol.songs img,.noimg{display:none}}
 </style>
@@ -93,18 +96,44 @@ ul.lists{list-style:none;margin:20px 0 0;padding:0}ul.lists li{border-top:1px so
     <p class="st bad" id="cid-err" role="alert"></p>
     <div class="row" style="margin-top:16px"><button class="main">Guardar y continuar</button></div>
   </form>
+  <form id="f-key" style="margin-top:48px">
+    <h2>Pide listas con tus palabras</h2>
+    <p class="soft">Opcional. Necesitas una API key de <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener">OpenRouter</a> o de <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Claude Console</a>; cada una se paga en su web. La clave se guarda solo en este navegador y se envía únicamente al servicio que la creó. Ponle un límite de gasto y no la guardes en un dispositivo compartido.</p>
+    <label style="margin:20px 0 16px">API key<input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="sk-or-… o sk-ant-…"></label>
+    <label id="l-model" hidden>Modelo<select id="model"></select></label>
+    <p class="st" id="key-msg" role="status"></p>
+    <div class="row" style="margin-top:16px"><button class="main">Guardar clave</button><button type="button" id="key-del">Borrar clave</button></div>
+  </form>
 </section>
 
 <section id="v-edit" hidden>
+  <div class="tabs" role="group" aria-label="Tipo de lista">
+    <button type="button" id="m-ask">Pídelo</button><button type="button" id="m-songs">Canciones</button><button type="button" id="m-shorts">Shorts de un tema</button>
+  </div>
+  <form id="t-ask">
+    <h2><label for="ask" style="font:inherit">¿Qué te apetece escuchar o ver?</label></h2>
+    <p class="soft">Pídelo con tus palabras, también cuánto quieres que dure. Un modelo de IA prepara la lista y empieza a sonar.</p>
+    <textarea id="ask" class="short" maxlength="1000" placeholder="Canciones parecidas a Franco Battiato, Caetano Veloso y Chico Buarque para una hora y media"></textarea>
+    <div class="row"><button class="main" id="ask-go">Crear la lista</button><button type="button" id="mic" hidden>Dictar</button><button type="button" class="link" data-ex="Shorts de YouTube sobre inteligencia artificial, que la lista dure 12 minutos">Ejemplo: shorts de IA, 12 minutos</button></div>
+  </form>
+  <form id="t-shorts">
+    <h2>Elige un tema y te hago una lista de shorts</h2>
+    <p class="soft">Vídeos verticales de hasta 3 minutos. Cada búsqueda trae hasta 50.</p>
+    <label style="margin:20px 0 16px">Tema<input type="text" id="topic" maxlength="100" autocomplete="off" enterkeyhint="search" placeholder="Inteligencia artificial"></label>
+    <label>Qué shorts prefieres<select id="order">
+      <option value="relevance">Los más relacionados</option><option value="month">Los más vistos del último mes</option><option value="date">Los más recientes</option></select></label>
+  </form>
+  <div id="t-songs">
   <h2><label for="list" style="font:inherit">Pega tus canciones, una por línea</label></h2>
   <p class="soft">Funciona mejor con «Artista - Canción». También puedes pegar enlaces de YouTube.</p>
   <textarea id="list" spellcheck="false" placeholder="Rosalía - Malamente&#10;Radiohead - No Surprises&#10;https://youtu.be/…"></textarea>
   <p class="soft" id="count"></p>
+  </div>
 </section>
 
 <section id="v-review" hidden>
   <h2 id="r-title"></h2>
-  <p class="soft">Quita las que no quieras o elige otra versión.</p>
+  <p class="soft" id="r-sub"></p>
   <ol class="songs" id="songs"></ol>
 </section>
 
@@ -134,6 +163,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let S = Object.assign({view:"edit", text:"", name:"", privacy:"private", rows:[], playlist:null, channel:""}, store.get("state", {}));
 let clientId = CLIENT_ID || store.get("cid", "");
 let token = null, expires = 0, busy = false, stop = false, setup = !clientId;
+S.mode ??= "ask"; S.ask ??= ""; S.kind ??= "songs"; S.topic ??= ""; S.order ??= "relevance"; S.more ??= ""; // mode: pestaña; kind: tipo de los resultados
 S.auto ??= !S.name; // true mientras el nombre lo ponga la web y no la persona
 const save = () => store.set("state", S);
 
@@ -219,6 +249,10 @@ const toOption = (id, s) => ({id, title: decode(s.title), channel: decode(s.chan
 
 /* ---------- Nombre sugerido ---------- */
 function names(){
+  if (S.mode === "shorts"){
+    const t = S.topic.trim().replace(/[<>]/g, "");
+    return t ? ["Shorts de " + t, t[0].toUpperCase() + t.slice(1) + " en corto", "Shorts de " + t + " · " + new Date().toLocaleDateString("es", {day:"numeric", month:"long"})] : [];
+  }
   const rows = new Map(S.rows.map(r => [r.q, r])), songs = [];
   for (const q of parse(S.text)){
     const r = rows.get(q), o = r?.options?.[r.sel];
@@ -252,23 +286,218 @@ function names(){
   return [...new Set(out.map(n => n.replace(/[<>]/g, "").slice(0, 150).trim()))].filter(Boolean);
 }
 function autoName(){
-  if (!S.auto || S.playlist) return;
+  if (S.mode === "ask" || !S.auto || S.playlist) return;
   $("name").value = S.name = names()[0] || "";
 }
 
 async function lookup(q){
   const id = videoId(q);
   if (id){
-    const v = (await api("videos", {part:"snippet", id})).items?.[0];
-    return v ? [toOption(id, v.snippet)] : [];
+    const v = (await api("videos", {part:"snippet,contentDetails", id})).items?.[0];
+    return v ? [{...toOption(id, v.snippet), title:v.snippet.title, sec:seconds(v.contentDetails?.duration)}] : [];
   }
   const cache = store.get("cache", {}), key = q.toLowerCase();
-  if (cache[key] && Date.now() - cache[key].t < 7 * 864e5) return cache[key].o;
+  if (cache[key]?.v === 2 && Date.now() - cache[key].t < 7 * 864e5) return cache[key].o;
   const r = await api("search", {part:"snippet", type:"video", maxResults:5, q});
   const o = (r.items || []).filter(i => i.id?.videoId).map(i => toOption(i.id.videoId, i.snippet));
-  cache[key] = {t: Date.now(), o}; store.set("cache", cache);
+  if (o.length){
+    const d = new Map(((await api("videos", {part:"contentDetails", id:o.map(x => x.id).join(",")})).items || []).map(v => [v.id, seconds(v.contentDetails?.duration)]));
+    for (const x of o) x.sec = d.get(x.id) || 0;
+  }
+  cache[key] = {t: Date.now(), v:2, o}; store.set("cache", cache);
   return o;
 }
+
+/* ---------- Shorts ---------- */
+const seconds = d => { const m = /^P(?:(\d+)D)?T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(d || ""); return m ? (m[1]||0)*86400 + (m[2]||0)*3600 + (m[3]||0)*60 + +(m[4]||0) : 0 };
+// YouTube no tiene filtro de shorts: se buscan vídeos cortos y se dejan los verticales de hasta 3 minutos.
+async function findShorts(more, want = {topic:S.topic.trim(), order:S.order}){
+  const q = {topic: more ? S.found.topic : want.topic, order: more ? S.found.order : want.order, after: more ? S.found.after : new Date(Date.now() - 30 * 864e5).toISOString()};
+  const j = await api("search", {part:"snippet", type:"video", videoDuration:"short", videoEmbeddable:true, maxResults:50, q:q.topic + " #shorts",
+    order: q.order === "month" ? "viewCount" : q.order, ...(q.order === "month" && {publishedAfter:q.after}), ...(more && {pageToken:S.more})});
+  const have = new Set(more ? S.rows.map(r => r.options[r.sel].id) : []);
+  const ids = [...new Set((j.items || []).map(i => i.id?.videoId))].filter(i => i && !have.has(i));
+  const info = ids.length ? (await api("videos", {part:"snippet,contentDetails,player", id:ids.join(","), maxHeight:720, maxWidth:720})).items || [] : [];
+  const byId = new Map(info.map(v => [v.id, v]));
+  const rows = ids.map(i => byId.get(i)).filter(v => v && seconds(v.contentDetails?.duration) > 0 && seconds(v.contentDetails.duration) <= 180 && !(+v.player?.embedWidth >= +v.player?.embedHeight)) // sin medidas, se acepta
+   
+    .map(v => { const o = {...toOption(v.id, v.snippet), title:v.snippet.title, channel:v.snippet.channelTitle || "", short:true, sec:seconds(v.contentDetails.duration)}; return {q:o.title, status:"found", options:[o], sel:0, on:true, err:""} });
+  if (!more && !rows.length && !j.nextPageToken) throw new Stop("No he encontrado shorts de ese tema. Prueba con otras palabras.");
+  if (!more && P.src === "rows") closePlayer();
+  S.rows = more ? [...S.rows, ...rows] : rows;
+  S.more = j.nextPageToken || ""; S.found = q; S.kind = "shorts"; S.view = "review";
+  if (more && !rows.length) say(S.more ? "En esta tanda no había shorts nuevos. Puedes buscar más." : "No hay más shorts de este tema.");
+}
+function startShorts(){
+  if (!S.topic.trim()){ say("Escribe un tema."); $("topic").focus(); return }
+  run(() => findShorts(false));
+}
+
+/* ---------- Pídelo: un modelo decide qué buscar ---------- */
+let apiKey = store.get("key", ""), abort = null;
+const serviceOf = k => k.startsWith("sk-or-") ? "openrouter" : k.startsWith("sk-ant-") ? "claude" : "";
+const DEFAULTS = {claude:"claude-opus-5-6", openrouter:"anthropic/claude-opus-5.6"};
+const modelFor = sv => store.get("model:" + sv, DEFAULTS[sv]);
+const SUGGESTED = ["anthropic/claude-opus-5.6", "anthropic/claude-sonnet-5.6", "anthropic/claude-haiku-5.5", "openai/gpt-5.6-terra", "openai/gpt-5.6-luna", "google/gemini-3.8-flash"];
+let orModels = null;
+async function openRouterModels(){
+  if (orModels) return orModels;
+  const j = await (await fetch("https://openrouter.ai/api/v1/models", {signal:AbortSignal.timeout(20000)})).json();
+  // Solo los que devuelven texto con un formato fijo, que es lo que necesita la web.
+  return orModels = j.data.filter(m => m.supported_parameters?.includes("structured_outputs") && !m.id.endsWith(":batch") && String(m.architecture?.output_modalities) === "text")
+    .map(m => ({id:m.id, name:m.name, cost:1000 * m.pricing.prompt + 2000 * m.pricing.completion})).sort((a, b) => a.name.localeCompare(b.name));
+}
+let modelTurn = 0;
+async function drawModels(){
+  const sv = serviceOf($("key").value.trim()), turn = ++modelTurn, opt = (id, t) => el("option", {value:id, textContent:t});
+  $("l-model").hidden = !sv;
+  if (!sv) return;
+  if (sv === "claude") $("model").replaceChildren(opt("claude-opus-5-6", "Claude Opus 5.6: el que mejor elige"), opt("claude-sonnet-5-6", "Claude Sonnet 5.6: la mitad de precio"), opt("claude-haiku-5-5", "Claude Haiku 5.5: el más barato"));
+  else {
+    let list = [];
+    $("model").replaceChildren(opt(modelFor(sv), modelFor(sv)));
+    try { list = await openRouterModels() } catch { $("key-msg").textContent = "No he podido cargar todos los modelos de OpenRouter. Puedes elegir entre los sugeridos." }
+    if (turn !== modelTurn) return;
+    const label = m => m.name + (m.cost > 0 ? ` · ${m.cost < .01 ? "menos de 0,01" : "unos " + m.cost.toFixed(2).replace(".", ",")} $ por lista` : m.cost === 0 ? " · gratis" : "");
+    const top = SUGGESTED.map(id => list.find(m => m.id === id) || (list.length ? null : {id, name:id})).filter(Boolean);
+    $("model").replaceChildren(el("optgroup", {label:"Sugeridos"}, ...top.map(m => opt(m.id, label(m)))),
+      el("optgroup", {label:"Todos"}, ...list.filter(m => !SUGGESTED.includes(m.id)).map(m => opt(m.id, label(m)))));
+  }
+  $("model").value = modelFor(sv);
+  if ($("model").selectedIndex < 0) $("model").selectedIndex = 0;
+}
+const PLAN = {type:"object", additionalProperties:false, required:["kind","name","minutes","songs","topic","order","message"], properties:{
+  kind:{type:"string", enum:["songs","shorts","none"], description:"songs: a music list. shorts: short vertical YouTube videos on a topic. none: the request is neither."},
+  name:{type:"string", description:"Short playlist title in the user's language, without quotes."},
+  minutes:{type:"integer", description:"Total duration requested, in minutes. 0 if the user gave none."},
+  songs:{type:"array", description:"Only for kind songs, best first; otherwise empty.", items:{type:"object", additionalProperties:false, required:["artist","title"], properties:{artist:{type:"string"}, title:{type:"string"}}}},
+  topic:{type:"string", description:"Only for kind shorts: a YouTube search query of 1 to 5 words, in the language the videos should be in. Otherwise empty."},
+  order:{type:"string", enum:["relevance","month","date"], description:"Only for shorts: relevance by default, month for popular or trending, date for newest."},
+  message:{type:"string", description:"Only for kind none: one sentence, in the user's language, saying what you can prepare. Otherwise empty."}}};
+const SYSTEM = `You plan playlists for a web page that searches YouTube and plays the results. Turn the user's request into a plan.
+
+For songs:
+- List real, released songs you are confident exist, with the original artist and exact title, so a YouTube search finds them.
+- When the user names artists as a reference ("similar to", "like"), choose music that shares their style, period and mood: a few songs by those artists and mostly others that a fan would enjoy. When they ask for songs by an artist, use that artist.
+- Unless the user asks otherwise, use at most 3 songs per artist and order the list so it flows well.
+- If a duration is given, list enough songs to exceed it by about 25%, assuming 4 minutes per song, because some may not be found. The page cuts the list to the requested time. Without a duration, list 20 songs. Never list more than 50.`;
+
+const BAD_REPLY = "El modelo no ha devuelto una lista válida. Prueba otra vez o elige otro en Configuración.";
+async function askModel(text){
+  abort = new AbortController();
+  let out;
+  try { out = await (serviceOf(apiKey) === "openrouter" ? viaOpenRouter : viaClaude)(text, abort) } finally { abort = null }
+  let p;
+  try { p = JSON.parse(out.trim().replace(/^```(?:json)?\s*|\s*```$/g, "")) } catch { throw new Stop(BAD_REPLY) }
+  // No todos los modelos respetan el formato, así que se comprueba lo que se va a usar.
+  if (!["songs", "shorts", "none"].includes(p?.kind) || (p.kind === "shorts" && !p.topic)) throw new Stop(BAD_REPLY);
+  return {kind:p.kind, name:String(p.name || "Mi lista"), minutes:Math.min(600, Math.max(0, Number(p.minutes) || 0)), topic:String(p.topic || "").slice(0, 100),
+    songs:(Array.isArray(p.songs) ? p.songs : []).filter(x => x?.artist && x?.title), order:["relevance", "month", "date"].includes(p.order) ? p.order : "relevance", message:String(p.message || "")};
+}
+
+async function viaOpenRouter(text, ctl){
+  const timer = setTimeout(() => ctl.abort("time"), 120000);
+  let r, j;
+  try {
+    r = await fetch("https://openrouter.ai/api/v1/chat/completions", {method:"POST", signal:ctl.signal,
+      headers:{Authorization:"Bearer " + apiKey, "Content-Type":"application/json"},
+      body:JSON.stringify({model:modelFor("openrouter"), max_tokens:10000, provider:{require_parameters:true},
+        messages:[{role:"system", content:SYSTEM}, {role:"user", content:text}],
+        response_format:{type:"json_schema", json_schema:{name:"plan", strict:true, schema:PLAN}}})});
+    j = await r.json();
+  } catch {
+    if (ctl.signal.aborted) throw new Stop(ctl.signal.reason === "time" ? "El modelo tarda demasiado. Prueba otra vez o elige otro en Configuración." : "Petición cancelada.");
+    throw new Stop("No se ha podido conectar con OpenRouter. Revisa la conexión y prueba otra vez.");
+  } finally { clearTimeout(timer) }
+  const c = j.choices?.[0], err = j.error || c?.error;
+  if (!r.ok || err){
+    const code = r.ok ? Number(err.code) : r.status;
+    throw new Stop({401:"OpenRouter no acepta la API key. Revísala en Configuración.", 402:"Tu clave de OpenRouter no tiene saldo suficiente para este modelo. Añade saldo o elige uno más barato en Configuración.",
+      404:"Ese modelo no está disponible ahora en OpenRouter. Elige otro en Configuración.", 429:"Demasiadas peticiones a ese modelo. Espera un poco o elige otro en Configuración."}[code] || "OpenRouter ha devuelto un error: " + (err?.message || code));
+  }
+  if (c?.finish_reason === "content_filter" || c?.message?.refusal) throw new Stop("El modelo no ha querido preparar esa lista. Prueba a pedirla de otra forma.");
+  if (c?.finish_reason === "length" || !c?.message?.content) throw new Stop("El modelo no ha terminado la lista. Prueba otra vez o elige otro en Configuración.");
+  return c.message.content;
+}
+
+async function viaClaude(text, ctl){
+  const {default: Anthropic} = await import("./anthropic.js");
+  const client = new Anthropic({apiKey, dangerouslyAllowBrowser:true, timeout:120000, maxRetries:1}), model = modelFor("claude");
+  // Si un filtro de seguridad rechaza por error la petición, la API la repite con otro modelo (Haiku no lo admite).
+  const fallback = model.includes("haiku") ? {} : {betas:["server-side-fallback-2026-07-01"], fallbacks:"default"};
+  let m;
+  try {
+    m = await client.beta.messages.create({model, max_tokens:16000, system:SYSTEM, messages:[{role:"user", content:text}],
+      output_config:{effort:"medium", format:{type:"json_schema", schema:PLAN}}, ...fallback}, {signal:ctl.signal});
+  } catch (e){
+    if (e instanceof Anthropic.APIUserAbortError) throw new Stop("Petición cancelada.");
+    if (e instanceof Anthropic.AuthenticationError) throw new Stop("Claude no acepta la API key. Revísala en Configuración.");
+    if (e instanceof Anthropic.PermissionDeniedError) throw new Stop("Tu API key no tiene permiso para usar este modelo. Elige otro en Configuración.");
+    if (e instanceof Anthropic.RateLimitError) throw new Stop("Has llegado al límite de uso de Claude. Espera un poco y prueba otra vez.");
+    if (e instanceof Anthropic.APIConnectionError) throw new Stop("No se ha podido conectar con Claude. Revisa la conexión y prueba otra vez.");
+    if (e instanceof Anthropic.APIError) throw new Stop("Claude ha devuelto un error: " + (e.error?.error?.message || e.status));
+    throw e;
+  }
+  if (m.stop_reason === "refusal") throw new Stop("Claude no ha querido preparar esa lista. Prueba a pedirla de otra forma.");
+  if (m.stop_reason !== "end_turn") throw new Stop("Claude no ha terminado la lista. Prueba otra vez.");
+  return m.content.filter(b => b.type === "text").map(b => b.text).join("");
+}
+
+// Añadir el siguiente vídeo compensa si deja la lista más cerca de la duración pedida.
+const fits = (total, sec, goal) => !goal || Math.abs(total + sec - goal) < Math.abs(total - goal);
+const total = () => S.rows.reduce((n, r) => n + (r.on && r.options?.[r.sel]?.sec || 0), 0);
+
+async function makeList(){
+  say("Pensando la lista…");
+  const plan = await askModel(S.ask.trim());
+  if (stop) return;
+  const goal = plan.minutes * 60, start = () => { errs = 0; play(S.rows[0], "rows") };
+  if (plan.kind === "none") throw new Stop(plan.message || "Solo puedo preparar listas de canciones o de shorts.");
+  if (P.src === "rows") closePlayer();
+  const named = () => { S.auto = false; S.playlist = null; $("name").value = S.name = plan.name.replace(/[<>]/g, "").trim().slice(0, 150) };
+  if (plan.kind === "shorts"){
+    say("Buscando shorts…");
+    await findShorts(false, {topic:plan.topic, order:plan.order}); named();
+    // Como mucho cuatro búsquedas: cada una gasta una de las 100 diarias.
+    for (let n = 1; n < 4 && goal && total() < goal && S.more && !stop; n++) await findShorts(true);
+    if (goal){
+      let t = 0; const keep = [];
+      for (const x of S.rows){ const sec = x.options[0].sec; if (!fits(t, sec, goal)) break; t += sec; keep.push(x) }
+      S.rows = keep.length ? keep : S.rows.slice(0, 1); S.more = "";
+    }
+    say(""); if (S.rows.length) start(); shortOf(goal);
+    return;
+  }
+  const seen = new Set(), songs = plan.songs.filter(x => x.artist && x.title).map(x => x.artist + " - " + x.title).filter(q => !seen.has(q.toLowerCase()) && seen.add(q.toLowerCase())).slice(0, 50);
+  if (!songs.length) throw new Stop("El modelo no ha propuesto canciones. Prueba a dar más detalles.");
+  S.rows = []; S.kind = "songs"; S.more = ""; S.view = "review"; named(); say(""); draw();
+  const used = new Set(); let t = 0;
+  for (const q of songs){
+    if (stop) break;
+    progress(goal ? Math.min(t, goal) : S.rows.length, goal || songs.length);
+    const found = await lookup(q);
+    // Se evitan los discos completos y los fragmentos si hay una versión de duración normal.
+    const i = Math.max(0, found.findIndex(o => o.sec >= 90 && o.sec <= 600)), o = found[i];
+    if (!o || used.has(o.id)) continue;
+    if (!fits(t, o.sec, goal)){ if (t >= goal * .95) break; continue }
+    used.add(o.id); t += o.sec;
+    const row = {q, status:"found", options:found, sel:i, on:true, err:""};
+    S.rows.push(row); save(); paint(row); title();
+    if (S.rows.length === 1) start(); else position();
+  }
+  S.text = S.rows.map(x => x.q).join("\n"); $("list").value = S.text;
+  if (!S.rows.length) throw new Stop("No he encontrado esas canciones en YouTube. Prueba a pedirlo de otra forma.");
+  shortOf(goal);
+}
+function shortOf(goal){
+  if (goal && !stop && total() < goal * .85) say(`Solo he encontrado ${time(total())} de los ${time(goal)} que pedías.`);
+}
+function startAsk(){
+  if (!serviceOf(apiKey)){ setup = true; draw(); drawModels(); $("key-msg").textContent = "Para pedir listas con tus palabras, añade antes una API key."; $("f-key").scrollIntoView(); $("key").focus(); return }
+  if (!S.ask.trim()){ say("Escribe qué te apetece."); $("ask").focus(); return }
+  run(makeList);
+}
+const time = s => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "") };
 
 async function run(task, {choose = false, channel = false} = {}){
   if (busy) return;
@@ -354,9 +583,9 @@ function play(ref, src = P.src, items = P.items){
   P = {ref, src, items};
   const q = queue(), i = q.findIndex(x => x.ref === ref), cur = q[i];
   if (!cur) return;
+  $("player").classList.toggle("tall", !!cur.short); document.body.classList.toggle("tall", !!cur.short);
   $("player").hidden = false; document.body.classList.add("playing");
-  $("p-now").textContent = cur.title; $("p-note").textContent = `${i + 1} de ${q.length}`;
-  $("p-prev").disabled = i === 0; $("p-next").disabled = i === q.length - 1; mark();
+  $("p-now").textContent = cur.title; position(); mark();
   ytId = cur.id;
   loadYT().then(() => {
     if (P.ref !== ref) return;
@@ -373,6 +602,11 @@ function play(ref, src = P.src, items = P.items){
       }
     }});
   }).catch(e => { $("p-note").textContent = e.message });
+}
+function position(){
+  const q = queue(), i = q.findIndex(x => x.ref === P.ref);
+  if (i < 0) return;
+  $("p-note").textContent = `${i + 1} de ${q.length}`; $("p-prev").disabled = i === 0; $("p-next").disabled = i === q.length - 1;
 }
 function step(d){
   const q = queue(), n = q[q.findIndex(x => x.ref === P.ref) + d];
@@ -420,7 +654,7 @@ function drawLib(){
 }
 
 /* ---------- Pantalla ---------- */
-const nodes = new Map();
+const MODES = ["ask", "songs", "shorts"], nodes = new Map();
 function paint(r){
   const old = nodes.get(r), had = old?.contains(document.activeElement) && document.activeElement.dataset.k;
   const o = r.options?.[r.sel], lock = busy || r.added;
@@ -430,12 +664,12 @@ function paint(r){
       const s = el("select", {disabled:lock, ariaLabel:"Vídeo para " + r.q, onchange(){ r.sel = +s.value; r.err = ""; r.unsure = false; save(); paint(r); if (P.ref === r) play(r) }},
         ...r.options.map((x, i) => el("option", {value:i, textContent:x.title + " · " + x.channel, selected:i === r.sel})));
       s.dataset.k = "sel"; info.append(s);
-    } else info.append(el("div", {className:"st", textContent:o.title + " · " + o.channel}));
+    } else info.append(el("div", {className:"st", textContent:o.short ? o.channel : o.title + " · " + o.channel}));
   }
   const st = r.added ? ["ok", "Añadida"] : r.err ? ["bad", r.err] : r.status === "none" ? ["bad", "Sin resultados. Pega un enlace."] : r.status === "pending" ? ["soft", "Sin buscar todavía"] : null;
   if (st) info.append(el("div", {className:"st " + st[0], textContent:st[1]}));
   const tools = el("div", {className:"row"});
-  if (o) tools.append(el("button", {type:"button", className:"link", textContent:"Escuchar", ariaLabel:"Escuchar " + r.q, onclick(){ errs = 0; play(r, "rows") }}));
+  if (o) tools.append(el("button", {type:"button", className:"link", textContent:o.short ? "Ver aquí" : "Escuchar", ariaLabel:(o.short ? "Ver aquí " : "Escuchar ") + r.q, onclick(){ errs = 0; play(r, "rows") }}));
   if (o) tools.append(el("a", {className:"st", href:"https://www.youtube.com/watch?v=" + encodeURIComponent(o.id), target:"_blank", rel:"noopener", textContent:"Ver en YouTube"}));
   if (!r.added){
     const inp = el("input", {type:"text", placeholder:"https://youtu.be/…", ariaLabel:"Enlace de YouTube para " + r.q});
@@ -449,7 +683,7 @@ function paint(r){
       });
     }}, inp, el("button", {textContent:"Usar"}));
     inp.oninput = () => inp.setCustomValidity("");
-    tools.append(el("button", {type:"button", className:"link", disabled:busy, textContent:"Usar otro enlace", onclick(){ form.hidden = !form.hidden; if (!form.hidden) inp.focus() }}));
+    if (!o?.short) tools.append(el("button", {type:"button", className:"link", disabled:busy, textContent:"Usar otro enlace", onclick(){ form.hidden = !form.hidden; if (!form.hidden) inp.focus() }}));
     info.append(tools, form);
   } else info.append(tools);
   const chk = el("input", {type:"checkbox", checked:!!r.on, disabled:lock || r.status !== "found", ariaLabel:"Incluir " + r.q, onchange(){ r.on = chk.checked; save(); paint(r); draw(true) }});
@@ -461,17 +695,20 @@ function paint(r){
 }
 function title(){
   const added = S.rows.filter(r => r.added).length, left = pending().length, found = S.rows.filter(r => r.status === "found").length;
-  $("r-title").textContent = S.playlist ? `${added} de ${added + left} canciones añadidas` : `${found} de ${S.rows.length} canciones encontradas`;
+  $("r-title").textContent = S.playlist ? `${added} de ${added + left} ${S.kind === "shorts" ? "shorts añadidos" : "canciones añadidas"}`
+    : S.kind === "shorts" ? `${left} ${left === 1 ? "short" : "shorts"} en la lista` : `${found} de ${S.rows.length} canciones encontradas`;
+  $("r-sub").textContent = S.kind === "shorts" ? "Quita los que no quieras antes de guardarla." : "Quita las que no quieras o elige otra versión.";
+  if (total() > 0) $("r-sub").textContent = "Dura " + time(total()) + ". " + $("r-sub").textContent;
 }
 function draw(light){
   const v = setup ? "setup" : lib ? "lib" : S.view;
   for (const x of ["setup", "edit", "review", "lib"]) $("v-" + x).hidden = x !== v;
   $("name").disabled = $("privacy").disabled = busy || !!S.playlist;
-  $("name").parentElement.hidden = $("privacy").parentElement.hidden = v === "lib";
-  $("suggest").hidden = v === "lib" || !!S.playlist || !names().length; $("suggest").disabled = busy;
-  $("who").textContent = S.channel ? "Canal: " + S.channel : "Pega una lista de canciones y créala en tu YouTube.";
+  $("name").parentElement.hidden = $("privacy").parentElement.hidden = v === "lib" || v === "setup" || (v === "edit" && S.mode === "ask");
+  $("suggest").hidden = $("name").parentElement.hidden || !!S.playlist || !names().length; $("suggest").disabled = busy;
+  $("who").textContent = S.channel ? "Canal: " + S.channel : "Pide o pega una lista, escúchala aquí y guárdala en tu YouTube.";
   const acts = [], b = (t, f, c = "", d = false) => acts.push(el("button", {type:"button", textContent:t, onclick:f, className:c, disabled:d}));
-  if (busy) b(stop ? "Parando…" : "Parar", () => { stop = true; draw(true); cancel?.() }, "", stop);
+  if (busy) b(stop ? "Parando…" : "Parar", () => { stop = true; draw(true); cancel?.(); abort?.abort() }, "", stop);
   else if (v === "lib"){
     if (lib.open){
       acts.push(el("a", {href:"https://www.youtube.com/playlist?list=" + encodeURIComponent(lib.open.id), target:"_blank", rel:"noopener", textContent:"Abrir la playlist en YouTube", style:"font-weight:650"}));
@@ -479,22 +716,28 @@ function draw(light){
     }
     b("Volver a mi lista", () => { lib = null; draw() });
   } else if (v === "edit"){
-    b("Buscar canciones", startSearch, "main", !parse(S.text).length);
-    if (S.rows.length) b("Volver a los resultados", () => { S.view = "review"; save(); draw() });
+    if (S.mode === "shorts") b("Buscar shorts", startShorts, "main", !S.topic.trim());
+    else if (S.mode === "songs") b("Buscar canciones", startSearch, "main", !parse(S.text).length);
+    if (S.rows.length) b("Volver a los resultados", () => { if (S.mode !== "ask") S.mode = S.kind; autoName(); S.view = "review"; save(); draw() });
   } else if (v === "review"){
     const unsearched = S.rows.filter(r => r.status === "pending" || r.status === "error").length, left = pending().length;
     if (S.playlist) acts.push(el("a", {href:"https://www.youtube.com/playlist?list=" + encodeURIComponent(S.playlist.id), target:"_blank", rel:"noopener", textContent:"Abrir la playlist en YouTube", style:"font-weight:650"}));
     if (left || !S.playlist) b(S.playlist ? `Añadir las ${left} que faltan` : `Crear playlist con ${left}`, startCreate, S.channel ? "main" : "", !left);
     if (S.rows.some(x => x.on && x.status === "found")) b("Reproducir la lista", () => { errs = 0; const x = S.rows.find(x => x.on && x.status === "found"); if (x) play(x, "rows") }, S.channel ? "" : "main");
     if (unsearched) b(`Buscar las ${unsearched} pendientes`, () => run(search));
-    if (S.playlist) b("Empezar otra lista", reset); else b("Editar la lista", () => { S.view = "edit"; save(); draw() });
+    if (S.kind === "shorts" && S.more) b("Buscar más shorts", () => run(() => findShorts(true)));
+    if (S.playlist) b("Empezar otra lista", reset); else b(S.mode === "ask" ? "Pedir otra lista" : S.kind === "shorts" ? "Cambiar de tema" : "Editar la lista", () => { S.view = "edit"; save(); draw() });
   }
+  if (!busy && setup && clientId) b("Volver", () => { setup = false; draw() });
   if (!busy && !setup){
     if (!lib) b("Mis playlists", () => run(loadLib, {channel:true}), "link");
     if (S.channel || token) b("Cambiar de cuenta", () => run(async () => { if (lib) await loadLib() }, {choose:true, channel:!!lib}), "link");
-    if (!CLIENT_ID) b("Configuración de Google", () => { setup = true; draw() }, "link");
+    b("Configuración", () => { setup = true; draw(); drawModels() }, "link");
   }
   $("acts").replaceChildren(...acts);
+  for (const m of MODES){ $("t-" + m).hidden = S.mode !== m; $("m-" + m).ariaPressed = String(S.mode === m); $("m-" + m).disabled = busy }
+  $("ask-go").disabled = busy || !S.ask.trim();
+  $("ask").disabled = $("mic").disabled = $("topic").disabled = $("order").disabled = busy;
   const n = parse(S.text).length, s = parse(S.text).filter(q => !videoId(q)).length;
   $("count").textContent = n ? `${n} ${n === 1 ? "canción" : "canciones"}.` + (s > 100 ? " YouTube permite unas 100 búsquedas al día: podrás continuar el resto mañana." : "") : "";
   if (light === true) return title();
@@ -505,20 +748,50 @@ function startSearch(){
   const old = new Map(S.rows.map(r => [r.q, r]));
   S.rows = parse(S.text).map(q => old.get(q) || {q, status:"pending", options:[], sel:0, on:false});
   if (P.src === "rows" && !S.rows.includes(P.ref)) closePlayer();
-  S.view = "review"; save(); run(search);
+  S.kind = "songs"; S.more = ""; S.view = "review"; save(); run(search);
 }
 function startCreate(){
   if (!S.playlist && !S.name.trim()){ say("Ponle un nombre a la playlist."); $("name").focus(); return }
   if (/[<>]/.test(S.name)){ say("YouTube no admite los signos < y > en el nombre."); $("name").focus(); return }
   run(create, {channel:true});
 }
-function reset(){ if (P.src === "rows") closePlayer(); Object.assign(S, {view:"edit", text:"", name:"", auto:true, rows:[], playlist:null}); $("list").value = $("name").value = ""; say(""); save(); draw(); $("list").focus() }
+function reset(){ if (P.src === "rows") closePlayer(); $("ask").value = ""; Object.assign(S, {view:"edit", ask:"", text:"", topic:"", more:"", name:"", auto:true, rows:[], playlist:null}); $("topic").value = ""; $("list").value = $("name").value = ""; say(""); save(); draw(); $({ask:"ask", shorts:"topic", songs:"list"}[S.mode]).focus() }
 
 const isFile = location.protocol === "file:";
 $("origin").textContent = isFile ? "http://localhost:8791" : location.origin;
 if (isFile) say("Has abierto el archivo directamente y así Google no permite conectar. Abre la web en http://localhost:8791 o en la dirección donde la publiques.");
 autoName(); $("cid").value = clientId; $("list").value = S.text; $("name").value = S.name; $("privacy").value = S.privacy;
 $("list").oninput = e => { S.text = e.target.value; autoName(); save(); draw(true) };
+$("topic").value = S.topic; $("order").value = S.order;
+$("topic").oninput = e => { S.topic = e.target.value; autoName(); save(); draw(true) };
+$("order").onchange = e => { S.order = e.target.value; save() };
+$("t-shorts").onsubmit = e => { e.preventDefault(); startShorts() };
+$("ask").value = S.ask; $("key").value = apiKey; $("key").oninput = () => { $("key-msg").textContent = ""; drawModels() };
+$("ask").oninput = e => { S.ask = e.target.value; save(); draw(true) };
+$("ask").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); startAsk() } };
+$("t-ask").onsubmit = e => { e.preventDefault(); startAsk() };
+document.querySelector("[data-ex]").onclick = e => { $("ask").value = S.ask = e.target.dataset.ex; save(); draw(true) };
+$("f-key").onsubmit = e => {
+  e.preventDefault(); const v = $("key").value.trim();
+  const sv = serviceOf(v);
+  if (!sv){ $("key-msg").textContent = "La clave debe empezar por sk-or- (OpenRouter) o sk-ant- (Claude)."; return }
+  apiKey = v; store.set("key", v); if ($("model").value) store.set("model:" + sv, $("model").value); $("key-msg").textContent = "Guardada en este navegador.";
+  if (clientId){ setup = false; S.mode = "ask"; if (!S.playlist) S.view = "edit"; save(); draw() }
+};
+$("key-del").onclick = () => { apiKey = $("key").value = ""; store.set("key", ""); drawModels(); $("key-msg").textContent = "Clave borrada de este navegador." };
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Speech){
+  let rec = null; $("mic").hidden = false;
+  $("mic").onclick = () => {
+    if (rec) return rec.stop();
+    const before = S.ask.trim(); rec = new Speech(); rec.lang = "es-ES"; rec.interimResults = true;
+    rec.onresult = e => { $("ask").value = S.ask = (before + " " + [...e.results].map(x => x[0].transcript).join("")).trim(); save(); draw(true) };
+    rec.onerror = e => say(e.error === "not-allowed" ? "Permite el micrófono para dictar, o usa el dictado del teclado." : "No te he oído bien. Prueba otra vez.");
+    rec.onend = () => { rec = null; $("mic").textContent = "Dictar" };
+    say(""); $("mic").textContent = "Terminar"; rec.start();
+  };
+}
+for (const m of MODES) $("m-" + m).onclick = () => { S.mode = m; say(""); autoName(); save(); draw() };
 $("name").oninput = e => { S.name = e.target.value; S.auto = false; save() };
 $("suggest").onclick = () => {
   const n = names(); S.auto = false;
@@ -530,7 +803,7 @@ $("f-setup").onsubmit = e => {
   if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)){ $("cid-err").textContent = "El ID debe terminar en .apps.googleusercontent.com"; return }
   $("cid-err").textContent = ""; clientId = v; token = null; store.set("cid", v); setup = false; draw();
 };
-draw();
+draw(); if (setup && apiKey) drawModels();
 </script>
 </body>
 </html>
