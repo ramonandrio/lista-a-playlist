@@ -5,3 +5,47 @@ body.with-mini .toast{bottom:calc(var(--tabs) + 76px + env(safe-area-inset-botto
 .days{display:flex;justify-content:space-between}.days input{position:absolute;opacity:0}.days span{display:grid;place-items:center;width:var(--tap);height:var(--tap);border:1px solid var(--line);border-radius:50%}.days input:checked+span{border-color:var(--text);background:var(--text);color:var(--bg)}.days input:focus-visible+span{outline:2px solid #2f63f0;outline-offset:2px} /* informativo: un círculo por día */
 .gate{min-height:calc(100dvh - 120px);display:grid;align-content:center;gap:18px;max-width:420px;margin:0 auto;padding:var(--m)}
 .empty{padding:40px var(--m);display:grid;gap:14px;justify-items:start}
+
+/* Con el vídeo ampliado, los avisos van sobre los botones: nada puede tapar el vídeo (normas de YouTube). */
+.player.full:not([hidden])~.toast{bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-height:500px) and (orientation:landscape){.player.full:not([hidden])~.toast{left:auto;right:max(12px,env(safe-area-inset-right));width:276px}}
+/* Mientras se prepara un resumen, la aguja recorre la escala de avance, como en el dial. */
+.progress.on .band{pointer-events:none}.progress.on input::-webkit-slider-thumb{opacity:0}.progress.on input::-moz-range-thumb{opacity:0}
+.progress.on .band::after{content:"";position:absolute;left:0;top:4px;width:3px;height:36px;background:var(--accent);animation:tune 2.2s ease-in-out infinite alternate}
+.progress.on .times{visibility:hidden}
+/* En pantallas de 320, junto al vídeo no caben los tres botones en fila: «Cerrar» baja a la siguiente en vez de salirse. */
+@media(max-width:355px){.player.small .keys{flex-wrap:wrap;justify-content:flex-start}}
+.tools .vote[aria-pressed=true]{text-decoration:underline 3px var(--accent);text-underline-offset:8px} /* programa: el voto puesto no se distingue solo por el tono */
+/* La hoja se abre en el sitio que deja libre el vídeo, y sin oscurecer la pantalla: nada puede taparlo (normas de YouTube). --free: alto de los botones, lo pone players.js. */
+body.with-video .sheet{bottom:calc(var(--tabs) + 200px + env(safe-area-inset-bottom));max-height:calc(100dvh - var(--tabs) - 240px);border-top:1px solid var(--line)}
+body.with-video .sheet::backdrop{background:none}
+body.with-full .sheet{bottom:0;max-height:var(--free)}
+@media(max-height:500px) and (orientation:landscape){body.with-video .sheet{inset:0 400px 0 0;max-height:100dvh}body.with-full .sheet{inset:0 0 0 auto;width:300px;max-height:100dvh}}
+@media(min-width:900px) and (min-height:501px){body.with-video .sheet{inset:0 0 200px 200px;margin:auto}body.with-full .sheet{inset:auto 0 0;margin:0 auto}}
+/* Los botones de lo que suena no se pierden al bajar por los capítulos o por el texto. */
+main .controls{position:sticky;top:56px;z-index:2;background:var(--bg)}
+.claim{font-size:15px}
+.item .link{min-width:var(--tap);text-align:end} /* un enlace corto («Quitar») también llega a 44 px de ancho para el dedo */
+.hero>p:empty{position:absolute} /* avisos sin texto: siguen en la página, para que se anuncien, pero no dejan hueco */
+.ask .ico[aria-pressed=true]{border:1px solid currentColor} /* dictando: que no dependa solo del color */
+.arriving{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.aside{padding:8px var(--m) 0}
+.rows>li.off{opacity:1}.rows .off .thumb{opacity:.55}.rows .off .name{color:var(--soft)}.rows .off .link{flex:none;padding:0 14px 0 8px} /* apartados: se atenúa el vídeo, no el botón «Recuperar» */
+.rename{display:grid;gap:14px;padding:8px 0}
+.ask-remove{padding:12px 0}
+.sheet .note{margin:0}
+.sheet>h2{padding:10px 0;outline:0}
+/* Fuentes: el interruptor de cada canal (48 × 28 px) tiene que dar un área de 44 px para el dedo. */
+.rows label{display:flex;align-items:center;min-width:var(--tap);min-height:var(--tap);margin-left:12px}
+.rows .link{min-width:var(--tap);margin-left:12px}
+/* Guardar en YouTube e importar suscripciones. */
+.stack{display:grid;gap:14px}.stack>[role=status]:empty,.lead>[role=status]:empty{position:absolute} /* vacío no deja hueco, y los lectores de pantalla lo siguen teniendo */
+.picks{padding-top:0}.item input[type=checkbox]:not(.switch){flex:none;width:24px;height:24px;margin:0;accent-color:var(--text)}
+/* «Seguir» queda a la vista aunque haya cientos de canales, por encima del menú y de lo que suene. */
+.pick-bar{position:sticky;bottom:calc(var(--tabs) + env(safe-area-inset-bottom));display:grid;gap:8px;padding:12px var(--m);background:var(--bg)}
+body.with-mini .pick-bar{bottom:calc(var(--tabs) + 64px + env(safe-area-inset-bottom))}body.with-video .pick-bar{bottom:calc(var(--tabs) + 200px + env(safe-area-inset-bottom))}
+@media(min-width:900px) and (min-height:501px){.pick-bar{bottom:0}body.with-mini .pick-bar{bottom:64px}body.with-video .pick-bar{bottom:200px}}
+/* Modo coche: botones grandes para tocarlos sin mirar. Solo la línea de siempre, sin colores ni sombras nuevos. */
+.car .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;padding:20px var(--m) 0}
+.car .big{min-height:110px;padding:0 8px;border:1px solid var(--text);border-radius:var(--r);background:none;font-size:17px;font-weight:500}
+body:has(>#tabs[hidden]){--tabs:0px} /* sin menú (modo coche), el vídeo baja hasta el borde */

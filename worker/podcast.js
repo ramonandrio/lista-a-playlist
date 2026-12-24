@@ -23,7 +23,7 @@ export async function startMorning(env, now = Date.now(), force = false){
   const doc = await getDoc(env, "schedule", MORNING), plan = doc?.data;
   if (!plan || (!force && !isDue(plan, now))) return "no toca";
   const date = madrid(now).date, id = `${MORNING}-${date}${force ? "-" + (now % 1e6) : ""}`, spent = env.MONTHLY_LIMIT_USD ? await spending(env).catch(() => null) : null;
-  if (spent?.month >= Number(env.MONTHLY_LIMIT_USD)) return await putDocs(env, [{ kind: "schedule", id: MORNING, at: now, data: { ...plan, last: date, problem: `Hoy no hay informativo: este mes llevas ${spent.month.toFixed(2)} $ y el límite es ${env.MONTHLY_LIMIT_USD} $.` } }]), "límite";
+  if (spent?.month >= Number(env.MONTHLY_LIMIT_USD)) return await putDocs(env, [{ kind: "schedule", id: MORNING, at: now, data: { ...plan, last: date, problem: `Hoy no hay informativo: este mes llevas ${spent.month.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $ y el límite es ${env.MONTHLY_LIMIT_USD} $.` } }]), "límite";
   // Primero se apunta el día y luego se empieza: si el servidor repite la ejecución, no salen dos.
   await putDocs(env, [{ kind: "schedule", id: MORNING, at: Math.max(now, doc.at + 1), data: { ...plan, last: force ? plan.last : date, problem: "" } },
     { kind: "program", id, at: now, data: { show: MORNING, title: "Informativo del " + dateText(now).replace(/ de \d+$/, "").replace(",", ""), request: plan.request, minutes: plan.minutes, format: plan.format || "solo", videos: [], state: "working", stage: "Empezando…", createdAt: now } }]);

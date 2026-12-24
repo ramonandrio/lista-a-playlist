@@ -15,7 +15,7 @@ const SILENCE = (() => { // un segundo de silencio en WAV
    settings(): {rate}
    on(evento, datos): "play" {key} empieza a prepararse · "ready" {key, info} ya suena · "blocked" {} hay que tocar el play · "state" {playing} · "error" {key, message, moving} · "done" {key} · "skip" {key, seen} · "end" {} · "time" {at, length} · "rate" {rate} */
 export function createAudioPlayer({ audio, queue, settings, on }){
-  const jobs = new Map(); let key = null, url = "", live = false, fails = 0, timer = 0, turn = null;
+  const jobs = new Map(); let key = null, url = "", live = false, held = false, fails = 0, timer = 0, turn = null; // held: ha pulsado pausa mientras se preparaba
   const at = () => queue().findIndex(e => e.key === key), now = () => queue()[at()];
   const load = e => { // lo que se prepara por adelantado no se pide dos veces
     if (!jobs.has(e.key)){ const j = Promise.resolve().then(e.load); jobs.set(e.key, j); j.catch(() => { if (jobs.get(e.key) === j) jobs.delete(e.key) }) }
@@ -30,14 +30,14 @@ export function createAudioPlayer({ audio, queue, settings, on }){
   // La primera vez tiene que llamarse desde un clic: así el móvil deja que suene cuando esté listo, unos segundos después.
   async function play(k, { from = 0 } = {}){
     const list = queue(), i = list.findIndex(e => e.key === k), e = list[i]; if (!e) return;
-    clearTimeout(timer); key = k; const me = turn = {}, mine = () => turn === me;
+    clearTimeout(timer); key = k; held = false; const me = turn = {}, mine = () => turn === me;
     // Mientras se prepara suena silencio, para que el móvil no dé el audio por terminado.
     setSource(SILENCE()); audio.loop = true; audio.play().catch(() => {}); lockScreen(e); on("play", { key: k });
     try {
       const { src, info } = await load(e); if (!mine()) return;
       fails = 0; setSource(src); audio.loop = false; live = true; audio.defaultPlaybackRate = audio.playbackRate = settings().rate;
       if (from) audio.addEventListener("loadedmetadata", () => { if (mine()) audio.currentTime = from }, { once: true });
-      on("ready", { key: k, info }); audio.play().catch(() => { if (mine()) on("blocked", {}) }); ahead(mine);
+      on("ready", { key: k, info }); if (held) on("state", { playing: false }); else audio.play().catch(() => { if (mine()) on("blocked", {}) }); ahead(mine);
     } catch (x){
       if (!mine()) return;
       const moving = !x.fatal && ++fails < 3 && i < list.length - 1;
@@ -68,14 +68,18 @@ export function createAudioPlayer({ audio, queue, settings, on }){
   audio.addEventListener("pause", () => { if (live && !audio.ended) on("state", { playing: false }) });
   audio.addEventListener("timeupdate", () => { if (live) on("time", { at: audio.currentTime, length: audio.duration || 0 }) });
   audio.addEventListener("ratechange", () => { if (live && audio.playbackRate !== settings().rate) on("rate", { rate: audio.playbackRate }) });
+  // Se ha preparado bien pero el archivo no llega: ha caducado o no hay conexión.
+  audio.addEventListener("error", () => { if (!live || !key) return; live = false; on("error", { key, message: "No se ha podido cargar el audio. Puede que haya caducado.", moving: false }) });
+  // Pausar o seguir antes de que esté listo. Al seguir hay que llamar a play() dentro del clic, para que el móvil deje que suene después.
+  function hold(yes){ if (!key) return; held = yes; if (yes) audio.pause(); else audio.play().catch(() => {}); on("state", { playing: !yes, waiting: !yes }) }
   return {
     play, next, prev, jump,
     // Llamar en el clic que pide algo que tardará en estar listo: deja el audio «desbloqueado» para que luego arranque solo en el iPhone.
     prime(){ if (!key){ setSource(SILENCE()); audio.loop = true; audio.play().catch(() => {}) } },
     unprime(){ if (!key){ audio.pause(); audio.loop = false; free(); audio.removeAttribute("src") } },
     seek(s){ if (live) audio.currentTime = s },
-    toggle(){ if (live) audio.paused ? audio.play().catch(() => on("blocked", {})) : audio.pause() },
-    pause(){ audio.pause() },
+    toggle(){ if (!live) hold(!held); else audio.paused ? audio.play().catch(() => on("blocked", {})) : audio.pause() },
+    pause(){ if (live) audio.pause(); else hold(true) },
     retry(){ if (key){ fails = 0; play(key) } },
     refresh(){ if (live) audio.defaultPlaybackRate = audio.playbackRate = settings().rate },
     close(){ clearTimeout(timer); turn = null; key = null; jobs.clear(); audio.pause(); audio.loop = false; free(); audio.removeAttribute("src"); audio.load(); if (navigator.mediaSession) navigator.mediaSession.metadata = null },

@@ -17,8 +17,9 @@ export const test = base.extend({
     });
     await context.route(baseURL + "/__banco", r => r.fulfill({ path: "tests/fakes/banco.html", contentType: "text/html" })); // página de pruebas: no se publica
     const api = context.request; expect((await api.post("/api/login", { data: { code: CODE } })).ok()).toBeTruthy();
-    const { docs } = await (await api.get("/api/sync?since=0")).json(); // borra lo que dejara la prueba anterior
-    if (docs.length) await api.post("/api/sync", { data: { docs: docs.map(d => ({ kind: d.kind, id: d.id, at: Date.now(), gone: true })) } });
+    // Borra lo que dejara la prueba anterior. Llega por páginas, y como mucho se envían 100 de una vez.
+    const old = []; for (let since = 0, more = true; more;){ const r = await (await api.get("/api/sync?since=" + since)).json(); old.push(...r.docs.filter(d => !d.gone)); since = r.seq; more = r.more }
+    while (old.length) await api.post("/api/sync", { data: { docs: old.splice(0, 100).map(d => ({ kind: d.kind, id: d.id, at: Math.max(Date.now(), d.at + 1), gone: true })) } });
     await context.addInitScript(() => { try { localStorage.setItem("dentro", "1") } catch {} }); // ya ha entrado antes
     await use(page);
     expect(errors, "errores en la consola").toEqual([]); expect(blocked, "peticiones no previstas a internet").toEqual([]);

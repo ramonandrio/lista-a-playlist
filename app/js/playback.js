@@ -8,12 +8,13 @@ import { createVideoPlayer } from "./video-player.js";
 
 export const chosen = item => item.options[item.sel] || item.options[0]; // la versión elegida de una fila
 export const kindOf = data => data?.type === "songs" ? "songs" : "shorts"; // la velocidad, los subtítulos y el tamaño se recuerdan por separado
-/* now: null si no suena nada; si no, {type: "list" | "program", id, mode: "video" | "audio", kind, key, quiet, playing, waiting, note, info, at, length}
+/* now: null si no suena nada; si no, {type: "list" | "program", id, mode: "video" | "audio", kind, key, quiet, playing, waiting, ended, note, info, at, length}
    quiet: ha empezado solo, al crear una lista; el vídeo se enseña en pequeño para no taparla
    key: la fila que suena (en un programa, su id). waiting: preparándose. note: aviso para enseñar. info: {script, seconds} del resumen */
 let now = null, video = null, audio = null, saved = 0;
 const listeners = new Set(), ticks = new Set();
-const change = patch => { now = patch && (now ? { ...now, ...patch } : patch); for (const f of listeners) f(now) };
+// null: ya no suena nada. Si no suena nada, un cambio solo avisa: no puede inventarse un «now» vacío.
+const change = patch => { now = patch && now ? { ...now, ...patch } : null; for (const f of listeners) f(now) };
 // Lo que suena sigue en la cola aunque se aparte, para saber cuál va después.
 const items = () => now?.type === "list" ? (docs.get("list", now.id)?.items || []).filter(i => i.on || i.key === now.key) : [];
 const episodes = () => {
@@ -28,15 +29,15 @@ export function feel(option, v){ // apunta un gusto; lo que la persona ha dicho 
 }
 const feelKey = (key, v) => { const i = items().find(x => x.key === key); if (i) feel(chosen(i), v) };
 const events = {
-  play: d => { change({ key: d.key, playing: true, waiting: true, note: "", info: null, at: 0, length: 0 }); remember() },
+  play: d => { change({ key: d.key, playing: true, waiting: true, ended: false, note: "", info: null, at: 0, length: 0 }); remember() },
   ready: d => change({ waiting: false, playing: true, info: d.info }),
-  state: d => { change({ playing: d.playing, waiting: false, ...(d.playing && { note: "" }) }); if (!d.playing) remember() },
+  state: d => { change({ playing: d.playing, waiting: !!d.waiting, ...(d.playing && { note: "" }) }); if (!d.playing) remember() },
   note: d => change({ note: d.text, waiting: false }),
   blocked: () => change({ playing: false, waiting: false, note: "Toca el play para escucharlo." }),
   error: d => change({ playing: false, waiting: d.moving, note: d.message + (d.moving ? " Paso al siguiente." : "") }),
   done: d => feelKey(d.key, 1),
   skip: d => feelKey(d.key, d.seen >= .7 ? 1 : d.seen < .3 ? -1 : 0), // saltarlo enseguida cuenta un poco en contra
-  end: () => { change({ playing: false, waiting: false, note: now.type === "list" ? "Fin de la lista." : "Fin del programa." }); remember({ done: true, t: 0 }) },
+  end: () => { change({ playing: false, waiting: false, ended: true, note: now.type === "list" ? "Fin de la lista." : "Fin del programa." }); remember({ done: true, t: 0 }) },
   rate: d => setRate(d.rate),
   time: d => { now.at = d.at; now.length = d.length; for (const f of ticks) f(d); if (Math.abs(d.at - saved) > 15){ saved = d.at; remember() } },
 };

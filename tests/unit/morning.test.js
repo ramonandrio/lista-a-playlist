@@ -45,7 +45,7 @@ test("informativo: sale una vez al día, a su hora", async () => {
   const w = await world(), s = { on: true, days: [1, 2, 3, 4, 5], at: "07:30", minutes: 12, request: "Novedades de IA" }; assert.equal(await startMorning(w.env, NOW), "no toca"); await putDocs(w.env, [{ kind: "schedule", id: "manana", at: 1, data: s }]);
   assert.equal(await startMorning(w.env, Date.parse("2026-12-24T04:00:00Z")), "no toca"); assert.equal((await tick(w.env, NOW)).morning, "manana-2026-12-24"); assert.equal(await startMorning(w.env, NOW + 18e5), "no toca"); assert.equal(w.env.started.length, 1);
   const d = await getDoc(w.env, "program", "manana-2026-12-24"); assert.equal(d.data.title, "Informativo del jueves 24 de diciembre"); assert.deepEqual([d.data.state, d.data.minutes, d.data.videos], ["working", 12, []]);
-  w.env.MONTHLY_LIMIT_USD = "15"; assert.equal(await startMorning(w.env, Date.parse("2026-12-25T06:00:00Z")), "límite"); assert.match((await getDoc(w.env, "schedule", "manana")).data.problem, /20\.00 \$ y el límite es 15/); assert.equal(w.env.started.length, 1);
+  w.env.MONTHLY_LIMIT_USD = "15"; assert.equal(await startMorning(w.env, Date.parse("2026-12-25T06:00:00Z")), "límite"); assert.match((await getDoc(w.env, "schedule", "manana")).data.problem, /20,00 \$ y el límite es 15/); assert.equal(w.env.started.length, 1);
 });
 test("el informativo elige sus vídeos con las mismas reglas que la web", async () => {
   const w = await world({ plan: plan({}) }); await follow(w.env, "a"); await refreshSources(w.env, 20, NOW); const v = await chooseVideos(w.env, { request: "IA", minutes: 12, taste: [], langs: ["es"], note: "", model: "m", today: NOW }); assert.deepEqual(v.map(x => x.id.slice(0, 2)), ["a1", "a2", "s1"]); assert.ok(v[0].channel && v[0].sec);

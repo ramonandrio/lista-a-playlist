@@ -18,6 +18,7 @@ const routes = [
   [/^importar\/(.+)$/, () => import("./ui/import.js")],
   [/^compartida\/([\w-]+)$/, () => import("./ui/shared.js"), "abierta"], // se ve sin código
   [/^fuentes$/, () => import("./ui/sources.js")], // etapa 2
+  [/^suscripciones$/, () => import("./ui/subscriptions.js")], // etapa 2
   [/^programa\/([\w-]+)$/, () => import("./ui/program.js")], // etapa 2
   [/^informativo$/, () => import("./ui/morning.js")], // etapa 3
 ];

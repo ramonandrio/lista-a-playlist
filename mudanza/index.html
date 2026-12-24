@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Tu emisora se ha mudado</title>
+<style>
+  :root{color-scheme:light dark;--bg:light-dark(#f2f3f1,#171817);--text:light-dark(#1b1c1b,#ecedea);--soft:light-dark(#646966,#a0a5a2)}
+  *{box-sizing:border-box}
+  [hidden]{display:none!important}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.4 "Helvetica Neue",Helvetica,"Nimbus Sans",Arial,sans-serif}
+  main{display:grid;gap:18px;justify-items:start;max-width:640px;margin:0 auto;padding:32px max(20px,env(safe-area-inset-right)) 32px max(20px,env(safe-area-inset-left))}
+  h1{margin:0;font-size:24px;line-height:1.15;font-weight:500;letter-spacing:-.02em}
+  p{margin:0}
+  .soft{color:var(--soft);font-size:15px}
+  a{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-size:15px;text-decoration-thickness:1px;text-underline-offset:4px}
+  .main{justify-self:stretch;justify-content:center;min-height:52px;border-radius:4px;background:var(--text);color:var(--bg);font-size:16px;font-weight:500;text-decoration:none}
+  :focus-visible{outline:2px solid #2f63f0;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tu emisora se ha mudado</h1>
+  <p class="soft">La lista que tenías abierta no se traslada: sigue en la web anterior.</p>
+  <a class="main" id="move">Abrir la web nueva</a>
+  <a id="empty" hidden>Abrir sin llevar nada</a>
+  <a href="antigua.html">Volver a la web anterior</a>
+  <noscript><p>Activa JavaScript para abrir la web nueva.</p></noscript>
+</main>
+<script>
+// Falta la dirección de la web nueva: ponerla aquí antes de publicar esta página.
+const NEW_SITE = "https://DIRECCION-NUEVA";
+
+const HOW_MANY = 200, MAX_TITLE = 120, DEFAULT_LANGS = "es,en";
+const cut = (text, max) => Array.from(String(text || "")).slice(0, max).join(""); // por letras: partir un emoji rompería el enlace
+
+// Los gustos de la web anterior, o null si no hay ninguno que llevar.
+function savedTaste(){
+  try {
+    const saved = JSON.parse(localStorage.getItem("pl:taste")) || {};
+    const note = String(saved.note || "").trim();
+    const langs = Array.isArray(saved.langs) ? saved.langs : [];
+    const items = (Array.isArray(saved.items) ? saved.items : []).filter(x => x && x.id).slice(-HOW_MANY)
+      .map(x => ({ id: x.id, t: cut(x.t, MAX_TITLE), c: cut(x.c, MAX_TITLE), short: !!x.short, v: x.v }));
+    const changedLangs = langs.length > 0 && langs.join() !== DEFAULT_LANGS;
+    return items.length || note || changedLangs ? { note, langs, items } : null;
+  } catch { return null }
+}
+
+// Los datos van detrás de #: el navegador no envía esa parte a ningún servidor.
+function linkWith(taste){
+  const home = NEW_SITE.replace(/\/$/, "") + "/";
+  return taste ? home + "#/importar/" + encodeURIComponent(JSON.stringify(taste)) : home;
+}
+
+const move = document.getElementById("move"), empty = document.getElementById("empty"), taste = savedTaste();
+move.href = linkWith(taste);
+empty.href = linkWith(null);
+if (taste){
+  move.textContent = "Abrir y llevar mis gustos";
+  empty.hidden = false;
+}
+</script>
+</body>
+</html>

@@ -55,3 +55,11 @@ test("la escala se maneja con el dedo: tocar, arrastrar desde lejos y no cambiar
 test("los avisos pueden llevar un botón", async ({ page }) => {
   await open(page); await page.evaluate(() => say("Apartado.", { action: ["Deshacer", () => { window.undone = true }] })); await page.getByRole("button", { name: "Deshacer" }).click(); expect(await page.evaluate(() => window.undone)).toBe(true); await expect(page.locator("#status")).toBeHidden(); await page.evaluate(() => say("Sin botón")); await expect(page.locator("#status")).toHaveText("Sin botón");
 });
+test("audio: pausar mientras se prepara vale, y si el archivo falta se dice", async ({ page }) => {
+  await open(page); await page.evaluate(() => { aq = [{ key: "w", title: "w", load: async () => { await new Promise(r => setTimeout(r, 500)); return voice({ id: "w".repeat(11), title: "w", channel: "C", sec: 50 }) } }]; start = () => audio2.play("w") }); await page.click("#go"); await page.evaluate(() => { start = () => audio2.toggle() }); await page.click("#go");
+  const paused = () => page.evaluate(() => document.querySelector("audio").paused); await expect.poll(() => log(page)).toContain("ready:w"); await page.waitForTimeout(300); expect(await paused()).toBe(true); await page.click("#go"); await expect.poll(paused).toBe(false);
+  await page.evaluate(() => { aq = [{ key: "v", title: "v", load: async () => ({ src: "/api/programs/no-existe.mp3", info: null }) }]; audio2.play("v") }); await expect.poll(() => log(page)).toContain("error:v:false");
+});
+test("votar sin que suene nada no se inventa un reproductor", async ({ page }) => {
+  await open(page); expect(await page.evaluate(() => { docs.put("list", "quieta", { name: "Q", type: "shorts", created: 1, items: [{ key: "k", q: "k", options: [{ id: "s1xxxxxxxxx", title: "t", channel: "c", sec: 9, short: true }], sel: 0, on: true }] }); pb.vote("quieta", "k", 2); pb.setSubs(false); return pb.playback.now })).toBe(null);
+});

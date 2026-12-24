@@ -1,5 +1,5 @@
 // Qué significa «hecho» en la etapa 2.
-import { expect, test, tiny } from "./helpers.js";
+import { ask, expect, test, tiny } from "./helpers.js";
 const rows = page => page.locator("main .rows > li");
 test("(2.1) añadir un canal y ver sus novedades sin gastar búsquedas", async ({ page }) => {
   await page.goto("/#/fuentes"); const left = async () => (await (await page.request.get("/api/usage")).json()).searches.left, before = await left(); await page.getByRole("textbox", { name: "Añadir un canal" }).fill("@dotcsv"); await page.getByRole("button", { name: "Añadir", exact: true }).click(); await expect(rows(page).filter({ hasText: "DotCSV" })).toBeVisible(); expect(await tiny(page)).toEqual([]);
@@ -14,4 +14,7 @@ test("(2.4) programa: se prepara en el servidor aunque se cierre la web, y ense�
 });
 test("(2.4) programa que falla: dice por qué y deja reintentar", async ({ page }) => {
   await page.goto("/"); await page.getByRole("button", { name: "Programa", exact: true }).click(); await page.getByRole("textbox", { name: "Tu petición" }).fill("sin saldo"); await page.getByRole("button", { name: /^Preparar/ }).click(); const why = page.getByRole("status").filter({ hasText: /saldo/i }); await expect(why).toBeVisible({ timeout: 15_000 }); await expect(why).not.toContainText("Error"); await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+});
+test("(2.1) seguir un canal desde un vídeo, y que se note en la lista", async ({ page }) => {
+  await ask(page, "Novedades de IA"); const mine = rows(page).filter({ hasText: "DotCSV" }).first(); await expect(mine).toBeVisible({ timeout: 15_000 }); await mine.getByRole("button", { name: /^Opciones/ }).click(); await page.getByRole("dialog").getByRole("button", { name: /^Seguir este canal/ }).click(); await expect(mine).toContainText("Lo sigues"); await page.getByRole("button", { name: "Deshacer" }).click(); await expect(mine).not.toContainText("Lo sigues");
 });

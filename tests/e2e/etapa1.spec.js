@@ -58,6 +58,12 @@ test("(1.7) vídeo reducido: pausa a mano y se amplía tocando el título; en ho
   await list(page); const player = page.locator(".player"); await player.getByRole("button", { name: "Pausar" }).click(); await player.getByRole("button", { name: "Reproducir" }).click(); await expect(player.getByRole("button", { name: "Pausar" })).toBeVisible();
   const big = async () => { const s = await box(page.locator(".player .frame")); expect(s.width).toBeGreaterThanOrEqual(200); expect(s.height).toBeGreaterThanOrEqual(200); return s }; await page.setViewportSize({ width: 852, height: 393 }); await big(); await player.getByRole("button", { name: /^Ampliar/ }).click(); expect((await big()).height).toBeGreaterThan(380); await expect(player.getByRole("button", { name: "Siguiente" })).toBeInViewport(); expect(await tiny(page)).toEqual([]);
 });
+test("(1.7) ninguna hoja tapa el vídeo, y la velocidad cambia con un toque", async ({ page }) => {
+  await list(page); const frame = page.locator(".player .frame"), dialog = page.getByRole("dialog"), apart = async () => { const [v, d] = [await box(frame), await box(dialog)]; return d.y >= v.y + v.height - 1 || d.y + d.height <= v.y + 1 || d.x >= v.x + v.width - 1 || d.x + d.width <= v.x + 1 };
+  await rows(page).nth(0).getByRole("button", { name: /^Opciones/ }).click(); expect(await apart(), "reducido").toBe(true); await dialog.getByRole("button", { name: "Cerrar" }).click(); await page.locator(".player").getByRole("button", { name: /^Ampliar/ }).click();
+  for (const [width, height] of [[393, 662], [852, 393]]){ await page.setViewportSize({ width, height }); await page.locator(".player").getByRole("button", { name: "Más", exact: true }).click(); expect(await apart(), `ampliado a ${width}`).toBe(true); await dialog.getByRole("button", { name: "Cerrar" }).click() }
+  await page.locator(".player").getByRole("button", { name: /^Velocidad: 1×/ }).click(); await expect(page.locator(".player").getByRole("button", { name: /^Velocidad: 1,25×/ })).toHaveText("1,25×");
+});
 test("(1.7) vídeo: cambiar de pantalla no lo corta ni lo vuelve a cargar", async ({ page }) => {
   await list(page); await expect.poll(() => playing(page)).toHaveLength(1);
   await page.evaluate(() => { document.querySelector(".player iframe").dataset.mark = "1" }); await tab(page, "Ajustes").click(); await expect(page.locator(".player iframe[data-mark='1']")).toBeVisible(); expect(await playing(page)).toHaveLength(1);
