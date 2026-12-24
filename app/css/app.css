@@ -27,7 +27,8 @@ main .controls{position:sticky;top:56px;z-index:2;background:var(--bg)}
 .claim{font-size:15px}
 .item .link{min-width:var(--tap);text-align:end} /* un enlace corto («Quitar») también llega a 44 px de ancho para el dedo */
 .hero>p:empty{position:absolute} /* avisos sin texto: siguen en la página, para que se anuncien, pero no dejan hueco */
-.ask .ico[aria-pressed=true]{border:1px solid currentColor} /* dictando: que no dependa solo del color */
+/* Al avisar de un problema se sube la página lo justo para que no quede debajo del menú ni de lo que suena. */
+.hero>.bad{scroll-margin-bottom:calc(var(--tabs) + 16px + env(safe-area-inset-bottom))}body.with-mini .hero>.bad{scroll-margin-bottom:calc(var(--tabs) + 80px + env(safe-area-inset-bottom))}body.with-video .hero>.bad{scroll-margin-bottom:calc(var(--tabs) + 216px + env(safe-area-inset-bottom))}
 .arriving{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .aside{padding:8px var(--m) 0}
 .rows>li.off{opacity:1}.rows .off .thumb{opacity:.55}.rows .off .name{color:var(--soft)}.rows .off .link{flex:none;padding:0 14px 0 8px} /* apartados: se atenúa el vídeo, no el botón «Recuperar» */

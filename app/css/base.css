@@ -52,8 +52,8 @@ svg.i{width:24px;height:24px;flex:none;fill:currentColor}
 /* ---------- Inicio ---------- */
 .brand{display:flex;align-items:center;min-height:56px;padding:0 var(--m);font-size:15px;font-weight:500}
 .hero{display:grid;gap:14px;padding:12px var(--m) 0}
-.ask{display:grid;grid-template-columns:1fr auto;align-items:end;border:1px solid var(--line);border-radius:var(--r);padding:2px 2px 2px 14px;background:var(--field)}
-.ask textarea{grid-row:1;border:0;outline:0;background:none;resize:none;min-height:76px;padding:12px 0;font-size:17px;line-height:1.35}
+.ask{display:grid;border:1px solid var(--line);border-radius:var(--r);padding:2px 14px;background:var(--field)}
+.ask textarea{width:100%;border:0;outline:0;background:none;resize:none;min-height:76px;max-height:172px;field-sizing:content;padding:12px 0;font-size:17px;line-height:1.35} /* crece con lo que se escribe o se dicta, para poder repasarlo */
 .ask:focus-within{border-color:var(--text)}
 .ask textarea::placeholder{color:var(--soft)}
 .again{display:block;width:100%;min-height:52px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:start}

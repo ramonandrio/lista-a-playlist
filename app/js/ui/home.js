@@ -4,17 +4,12 @@ import { api } from "../api.js";
 import { build, builder, rerun, stop } from "../builder.js";
 import { playback, prime, start, toggle, unprime } from "../playback.js";
 import { longTime } from "../core/text.js";
-import { h, icon, iconButton, say, swap } from "./dom.js";
+import { h, icon, say, swap } from "./dom.js";
 import { dial, STEPS } from "./scale.js";
 import { segment } from "./parts.js";
 import { habitualSection } from "./habitual.js";
 
 const EXAMPLES = ["Novedades de IA, 12 minutos", "Canciones parecidas a Franco Battiato, hora y media"];
-const MIC_PROBLEMS = {
-  "not-allowed": "No puedo usar el micrófono. Dale permiso en el navegador o escribe la petición.",
-  "no-speech": "No he oído nada. Toca el micrófono y vuelve a probar.",
-};
-
 const NEWS = "Lo nuevo de mis canales";
 const PROGRAM_MAX = 30, POLL = 4000; // minutos como mucho por programa; cada cuánto se mira el informativo en marcha
 
@@ -22,29 +17,6 @@ const PROGRAM_MAX = 30, POLL = 4000; // minutos como mucho por programa; cada cu
 // asking: ya se ha pedido un programa y no ha contestado; volver a Inicio no debe dejar pedir (y pagar) otro.
 let draft = "", problem = "", kind = "list", asking = false, redraw = () => {};
 const tell = text => { problem = text; redraw() };
-
-/* ---------- Dictado ---------- */
-function dictation(text, onText){
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!Recognition) return {};
-  let rec = null;
-  const button = iconButton("mic", "Dictar", { "aria-pressed": false, onclick: () => rec ? rec.stop() : listen() });
-  function listen(){
-    const before = text.value.trim();
-    rec = new Recognition();
-    rec.lang = "es-ES";
-    rec.interimResults = true;
-    rec.onresult = e => {
-      const said = [...e.results].map(r => r[0].transcript).join("").trim();
-      onText(before ? `${before} ${said}` : said);
-    };
-    rec.onerror = e => { if (e.error !== "aborted") tell(MIC_PROBLEMS[e.error] || "El dictado ha fallado. Escribe la petición.") };
-    rec.onend = () => { rec = null; button.setAttribute("aria-pressed", "false") };
-    button.setAttribute("aria-pressed", "true");
-    rec.start();
-  }
-  return { button, stop: () => rec?.abort() };
-}
 
 /* ---------- Seguir escuchando ---------- */
 // El último sin terminar cuya lista o programa siga existiendo. skip: el que ya se enseña arriba.
@@ -111,8 +83,8 @@ const again = (text, key, onclick) => h("button", { class: "again", type: "butto
 export default function home({ go }){
   let minutes = prefs().minutes, here = true, saving = 0;
 
-  const text = h("textarea", { "aria-label": "Tu petición", rows: 2, placeholder: "Novedades de IA explicadas por expertos", value: draft, oninput: () => write(text.value) });
-  const mic = dictation(text, value => write(value));
+  // Para dictar está el micrófono del teclado del iPhone. Un botón propio necesitaría webkitSpeechRecognition, que en iOS 27 solo oye la primera vez y se queda sordo cuando ha sonado audio o vídeo.
+  const text = h("textarea", { "aria-label": "Tu petición", rows: 2, placeholder: "Novedades de IA explicadas por expertos", enterkeyhint: "go", value: draft, oninput: () => write(text.value), onkeydown: enter });
   const scale = dial(minutes, value => {
     minutes = value;
     drawTop();
@@ -154,13 +126,12 @@ export default function home({ go }){
     main.textContent = mainLabel();
     main.disabled = asking;
     text.disabled = slider.disabled = !!busy;
-    if (mic.button) mic.button.disabled = !!busy;
     scale.classList.toggle("on", !!busy);
     kinds.hidden = sections.hidden = notices.hidden = !!busy; // mientras busca, como en la maqueta: solo la caja, la escala y «Parar»
     voices.hidden = cost.hidden = !!busy || !program;
     paste.hidden = !!busy || program;
     step.textContent = busy?.step || "";
-    bad.textContent = problem;
+    if (bad.textContent !== problem){ bad.textContent = problem; if (problem) bad.scrollIntoView({ block: "nearest" }) } // que no quede debajo de lo que suena
   }
 
   // Rellena la caja (y la duración) con algo pedido antes, sin lanzarlo: gastaría sin querer.
@@ -235,10 +206,16 @@ export default function home({ go }){
     finally { asking = false; redraw() }
   }
 
+  // La tecla «Ir» del teclado: así no hay que cerrarlo para llegar al botón. Mayúsculas + Intro sigue saltando de línea.
+  function enter(e){
+    if (e.key !== "Enter" || e.shiftKey) return;
+    e.preventDefault(); text.blur();
+    if (!asking) run();
+  }
+
   async function run(){
     const request = text.value.trim();
     if (!request) return tell("Escribe qué te apetece escuchar.");
-    mic.stop?.();
     if (kind === "program") return askProgram(request); // tarda minutos: no hay nada que dejar preparado para que suene solo
     if (await launch(onFirst => build(request, minutes, { onFirst }))) draft = "";
   }
@@ -285,9 +262,9 @@ export default function home({ go }){
     node: h("div", {},
       h("div", { class: "brand" }, "Sintonía"),
       notices,
-      h("div", { class: "hero" }, h("h1", {}, "¿Qué te apetece escuchar?"), h("div", { class: "ask" }, text, mic.button), kinds, scale, main, bad, cost, voices, paste, step),
+      h("div", { class: "hero" }, h("h1", {}, "¿Qué te apetece escuchar?"), h("div", { class: "ask" }, text), kinds, scale, main, bad, cost, voices, paste, step),
       sections),
     update: changed => { if (["list", "play", "program", "request", "source", "schedule"].some(k => changed.has(k))) drawBelow() },
-    leave(){ here = false; redraw = () => {}; clearInterval(poll); mic.stop?.(); offs.forEach(off => off()) },
+    leave(){ here = false; redraw = () => {}; clearInterval(poll); offs.forEach(off => off()) },
   };
 }

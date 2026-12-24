@@ -41,6 +41,13 @@ test("(1.4) petición que no vale o sin saldo: se explica al lado del botón, se
   await ask(page, "sin saldo para novedades"); await expect(page.locator("main").getByRole("status").filter({ hasText: /saldo/i })).toBeVisible(); await expect(page.getByRole("textbox", { name: "Tu petición" })).toHaveValue("sin saldo para novedades");
   await ask(page, "una receta de croquetas"); await expect(page.locator("main").getByRole("status").filter({ hasText: /listas de canciones o de shorts/ })).toBeVisible();
 });
+test("(1.4) la tecla «Ir» del teclado lanza la petición, y la caja crece con lo que se dicta", async ({ page }) => {
+  await page.goto("/"); const text = page.getByRole("textbox", { name: "Tu petición" }), low = (await box(text)).height; await expect(text).toHaveAttribute("enterkeyhint", "go"); await text.fill("Novedades de inteligencia artificial de esta semana explicadas por expertos, sin anuncios de cursos y que hablen de Claude Code"); expect((await box(text)).height).toBeGreaterThan(low);
+  await text.fill("Novedades de IA"); await text.press("Enter"); await expect(rows(page).first()).toBeVisible({ timeout: 15_000 }); await expect(page.locator("main")).toContainText("«novedades IA»");
+});
+test("(1.4) con un vídeo en pequeño, el aviso de un problema no queda tapado", async ({ page }) => {
+  await list(page); await tab(page, "Inicio").click(); await page.getByRole("textbox", { name: "Tu petición" }).fill(""); await page.getByRole("textbox", { name: "Tu petición" }).press("Enter"); const bad = page.locator("main p.bad"); await expect(bad).toHaveText(/Escribe qué/); const [b, v] = [await box(bad), await box(page.locator(".player"))]; expect(b.y + b.height).toBeLessThanOrEqual(v.y);
+});
 test("(1.4) se puede parar mientras se prepara", async ({ page }) => {
   await ask(page, "algo lento"); await page.getByRole("button", { name: "Parar" }).click(); await expect(page.getByRole("button", { name: /^Preparar/ })).toBeEnabled(); await expect(page.getByRole("textbox", { name: "Tu petición" })).toHaveValue("algo lento");
 });
