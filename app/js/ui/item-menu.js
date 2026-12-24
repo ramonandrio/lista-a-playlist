@@ -69,13 +69,21 @@ function youtubeLinks(list, row){
   ];
 }
 
+export const isFollowed = version => !!docs.get("source", version.channelId);
+
 // Con el identificador del canal basta: el servidor busca lo demás.
-async function follow({ channelId, channel }){
+export async function follow({ channelId, channel }){
   try {
     const { id, name, handle, thumb, uploads } = await api("/api/channel?q=" + encodeURIComponent(channelId));
     docs.put("source", id, { name, handle, thumb, uploads, on: true });
     say(`Sigues a ${name}`, { action: ["Deshacer", () => docs.remove("source", id)] });
   } catch (e){ say(`No se ha podido seguir a ${channel}. ${e.message}`) }
+}
+
+export function unfollow({ channelId, channel }){
+  const source = docs.get("source", channelId); if (!source) return;
+  docs.remove("source", channelId);
+  say(`Has dejado de seguir a ${channel}`, { action: ["Deshacer", () => docs.put("source", channelId, source)] });
 }
 
 export function itemMenu(listId, key){
@@ -85,7 +93,7 @@ export function itemMenu(listId, key){
     ...voteOptions(listId, key, version),
     row.options.length > 1 && { text: "Elegir otra versión", onclick: () => versions(listId, row) },
     list.type === "shorts" && modeOption(listId, key),
-    version.channelId && !docs.get("source", version.channelId) && { text: "Seguir este canal", detail: version.channel, onclick: () => follow(version) },
+    version.channelId && !isFollowed(version) && { text: "Seguir este canal", detail: version.channel, onclick: () => follow(version) },
     sounding(listId, key) && { text: sleepText(), onclick: openSleep },
     row.on && { text: "Quitar de la lista", onclick: () => remove(listId, key) },
     ...youtubeLinks(list, row),

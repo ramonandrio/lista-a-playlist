@@ -49,3 +49,4 @@ body.with-mini .pick-bar{bottom:calc(var(--tabs) + 64px + env(safe-area-inset-bo
 .car .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;padding:20px var(--m) 0}
 .car .big{min-height:110px;padding:0 8px;border:1px solid var(--text);border-radius:var(--r);background:none;font-size:17px;font-weight:500}
 body:has(>#tabs[hidden]){--tabs:0px} /* sin menú (modo coche), el vídeo baja hasta el borde */
+.author{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:15px;color:var(--soft)}.author .link{flex:none;min-width:var(--tap);color:var(--text);text-align:end} /* resumen ampliado: el canal y «Seguir» */

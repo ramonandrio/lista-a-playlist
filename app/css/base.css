@@ -69,7 +69,7 @@ svg.i{width:24px;height:24px;flex:none;fill:currentColor}
 .dial input{appearance:none;-webkit-appearance:none;display:block;width:100%;height:var(--tap);margin:0;background:
   repeating-linear-gradient(90deg,var(--text) 0 1px,transparent 1px calc((100% - 1px)/9)) 0 50%/100% 20px no-repeat,
   repeating-linear-gradient(90deg,var(--soft) 0 1px,transparent 1px calc((100% - 1px)/45)) 0 50%/100% 8px no-repeat}
-.dial input::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:36px;background:var(--accent)}
+.dial input::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:36px;border:0;border-radius:0;background:var(--accent);box-shadow:none} /* Safari le pone una sombra si no se dice nada */
 .dial input::-moz-range-thumb{width:3px;height:36px;border:0;border-radius:0;background:var(--accent)}
 .dial .marks{display:flex;justify-content:space-between;padding-bottom:8px;font-size:13px;line-height:1;color:var(--soft);font-variant-numeric:tabular-nums}
 .dial .marks span{width:0;display:flex;justify-content:center;white-space:nowrap}.dial .marks span:first-child{justify-content:flex-start}.dial .marks span:last-child{justify-content:flex-end}
@@ -129,7 +129,7 @@ svg.i{width:24px;height:24px;flex:none;fill:currentColor}
 .progress .band{position:relative;height:var(--tap);cursor:pointer;background:repeating-linear-gradient(90deg,var(--soft) 0 1px,transparent 1px calc((100% - 1px)/60)) 0 50%/100% 8px no-repeat}
 .progress .band i{position:absolute;top:12px;width:1px;height:20px;background:var(--text)}
 .progress input{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:var(--tap);margin:0;background:none}
-.progress input::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:36px;background:var(--accent)}.progress input::-moz-range-thumb{width:3px;height:36px;border:0;border-radius:0;background:var(--accent)}
+.progress input::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:36px;border:0;border-radius:0;background:var(--accent);box-shadow:none}.progress input::-moz-range-thumb{width:3px;height:36px;border:0;border-radius:0;background:var(--accent)}
 .script{display:grid;gap:12px;padding:20px var(--m) 0;font-size:17px;line-height:1.5}
 .progress .times{display:flex;justify-content:space-between}
 

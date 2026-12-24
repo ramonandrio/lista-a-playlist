@@ -1,15 +1,34 @@
 // El resumen que suena, ampliado (#/sonando).
 import { playback, retry, seek, start } from "../playback.js";
 import { docs } from "../session.js";
+import { ago } from "../core/text.js";
 import { sleep } from "../sleep.js";
 import { h, iconButton, swap } from "./dom.js";
 import { progress } from "./scale.js";
+import { follow, isFollowed, unfollow } from "./item-menu.js";
 import { controls, hasFailed, moreTool, position, rateTool, tool } from "./players.js";
 import { sleepTool } from "./sleep-sheet.js";
 
 function watchVideo(n){
   start("list", n.id, { key: n.key, mode: "video" });
   location.replace("#/lista/" + n.id); // sin resumen, esta pantalla se queda vacía: que «atrás» no vuelva a ella
+}
+
+// Quién hace el vídeo, y seguirlo sin salir de aquí. Las listas compartidas no traen el identificador del canal: entonces solo sale el nombre.
+let following = ""; // canal que se está pidiendo al servidor: dos toques seguidos no lo piden dos veces
+async function followAuthor(version, redraw){
+  following = version.channelId; redraw();
+  await follow(version);
+  following = ""; redraw();
+}
+function author(version, redraw){
+  const { channel, channelId, date } = version, mine = isFollowed(version);
+  return h("div", { class: "author" },
+    h("span", { class: "clamp1" }, [channel, ago(date)].filter(Boolean).join(", ")),
+    channelId && h("button", {
+      type: "button", class: "link", "data-key": "follow", disabled: following === channelId, "aria-label": `${mine ? "Dejar de seguir a" : "Seguir a"} ${channel}`,
+      onclick: () => mine ? unfollow(version) : followAuthor(version, redraw),
+    }, mine ? "Siguiendo" : "Seguir"));
 }
 
 export default function sounding({ go }){
@@ -37,7 +56,8 @@ export default function sounding({ go }){
     const state = n.waiting ? "Preparando el resumen…" : `${position()}, resumen en español`;
     swap(info,
       h("p", { class: "where", role: "status" }, failed ? `${position()}, resumen en español` : n.note || state),
-      h("h2", {}, playback.current().title));
+      h("h2", {}, playback.current().title),
+      author(playback.current(), draw));
   }
   function drawFailure(n){
     swap(failure,
@@ -73,7 +93,7 @@ export default function sounding({ go }){
     title: "Sonando",
     tab: "Biblioteca",
     node: box,
-    update: kinds => { if (kinds.has("list") || kinds.has("taste")) draw() },
+    update: kinds => { if (["list", "taste", "source"].some(k => kinds.has(k))) draw() },
     leave(){ stopState(); stopTime(); stopSleep() },
   };
 }
