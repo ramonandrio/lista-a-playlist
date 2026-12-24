@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, tiny } from "./helpers.js";
 
 const OLD_SITE = "https://antigua.test/";
-const PLACEHOLDER = 'const NEW_SITE = "https://DIRECCION-NUEVA";';
+const PLACEHOLDER = 'const NEW_SITE = "https://sintonia.ramon-andrio.workers.dev";';
 const source = readFileSync("mudanza/index.html", "utf8");
 
 // Sirve la página como si fuera la web antigua, con la dirección de la web de pruebas en la constante.
@@ -21,7 +21,7 @@ const old = n => ({ id: String(n).padStart(11, "0"), t: `Vídeo número ${n} ` +
 test("lleva los 200 últimos gustos y la web nueva los entiende (1.14)", async ({ page, baseURL }) => {
   await openOld(page, baseURL, { note: "Nada de bebés con IA", langs: ["es", "it"], items: Array.from({ length: 205 }, (_, n) => old(n)) });
   expect(await tiny(page)).toEqual([]);
-  await expect(page.getByRole("link", { name: "Volver a la web anterior" })).toHaveAttribute("href", "antigua.html");
+  await expect(page.getByRole("link", { name: "Volver a la web anterior" })).toHaveAttribute("href", "../");
   await expect(page.getByRole("link", { name: "Abrir sin llevar nada" })).toHaveAttribute("href", baseURL + "/");
   const move = page.getByRole("link", { name: "Abrir y llevar mis gustos" });
   const url = new URL(await move.getAttribute("href"));

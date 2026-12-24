@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>Tu emisora se ha mudado</title>
+<title>Tu emisora tiene web nueva</title>
 <style>
   :root{color-scheme:light dark;--bg:light-dark(#f2f3f1,#171817);--text:light-dark(#1b1c1b,#ecedea);--soft:light-dark(#646966,#a0a5a2)}
   *{box-sizing:border-box}
@@ -22,16 +22,17 @@
 </head>
 <body>
 <main>
-  <h1>Tu emisora se ha mudado</h1>
+  <h1>Tu emisora tiene web nueva</h1>
   <p class="soft">La lista que tenías abierta no se traslada: sigue en la web anterior.</p>
   <a class="main" id="move">Abrir la web nueva</a>
   <a id="empty" hidden>Abrir sin llevar nada</a>
-  <a href="antigua.html">Volver a la web anterior</a>
+  <a href="../">Volver a la web anterior</a>
   <noscript><p>Activa JavaScript para abrir la web nueva.</p></noscript>
 </main>
 <script>
-// Falta la dirección de la web nueva: ponerla aquí antes de publicar esta página.
-const NEW_SITE = "https://DIRECCION-NUEVA";
+// Está en /mudanza/, al lado de la web antigua: comparte con ella los gustos guardados en el navegador.
+// Cuando la sustituya, copiarla a la raíz y cambiar el enlace de vuelta por antigua.html.
+const NEW_SITE = "https://sintonia.ramon-andrio.workers.dev";
 
 const HOW_MANY = 200, MAX_TITLE = 120, DEFAULT_LANGS = "es,en";
 const cut = (text, max) => Array.from(String(text || "")).slice(0, max).join(""); // por letras: partir un emoji rompería el enlace
