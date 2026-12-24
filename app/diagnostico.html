@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Diagnóstico</title>
+<link rel="stylesheet" href="css/base.css"><link rel="icon" href="img/icono.svg">
+</head>
+<body>
+<!-- Comprueba con las claves de verdad que cada servicio responde. No depende del resto de la web. -->
+<main style="padding:20px;max-width:640px;display:grid;gap:14px">
+  <h1>Diagnóstico</h1>
+  <p class="soft">Cada botón prueba un servicio real. Los marcados con $ gastan unos céntimos.</p>
+  <form id="login" class="field"><label for="code">Código de acceso</label><input id="code" type="password" autocomplete="current-password"><button class="btn">Entrar</button></form>
+  <ol id="tests" style="display:grid;gap:10px"></ol>
+  <audio id="audio" controls style="width:100%"></audio>
+  <p class="soft">Con el audio sonando, bloquea el móvil: tiene que seguir.</p>
+</main>
+<script type="module">
+import { api, ask, yt } from "./js/api.js";
+import { details } from "./js/core/youtube.js";
+import { DEFAULT_MODEL } from "./js/core/prompts.js";
+import { makePlan } from "./js/core/planner.js";
+import { h } from "./js/ui/dom.js";
+const $ = id => document.getElementById(id), audio = $("audio"), sleep = ms => new Promise(r => setTimeout(r, ms));
+let shorts = [];
+async function program(format, tell){
+  let since = 0; for (let more = true; more;){ const r = await api("/api/sync?since=" + since); since = r.seq; more = r.more } // lo que ya había guardado no interesa
+  const { id } = await api("/api/programs", { method: "POST", body: { request: "Novedades de inteligencia artificial", minutes: 3, format, videos: shorts.slice(0, 4) } }), t = Date.now();
+  for (;;){
+    await sleep(3000);
+    const { docs } = await api("/api/sync?since=" + since), d = docs.filter(d => d.kind === "program" && d.id === id).at(-1)?.data;
+    if (!d) continue;
+    if (d.state === "failed") throw new Error(d.error);
+    if (d.state === "working"){ tell(d.stage); continue }
+    audio.src = `/api/programs/${id}.mp3`; audio.play().catch(() => {});
+    return `«${d.title}»: ${Math.round(d.seconds)} s, ${d.chapters.length} capítulos, ${d.cost.toFixed(3)} $, en ${Math.round((Date.now() - t) / 1000)} s. Contraste: ${d.chapters.flatMap(c => c.checks.map(k => k.verdict)).join(", ") || "nada que contrastar"}`;
+  }
+}
+const tests = {
+  "Uso y gasto": async () => { const u = await api("/api/usage"); return `Quedan ${u.searches.left} búsquedas. Gasto del mes: ${u.spending ? u.spending.month + " $" : "no disponible"}` },
+  "YouTube (gasta 1 búsqueda)": async () => { const r = await yt("search", { part: "snippet", type: "video", videoDuration: "short", videoEmbeddable: true, maxResults: 25, q: "AI news #shorts" }); shorts = (await details(yt, r.items.map(i => i.id.videoId))).filter(o => o.short); return `${shorts.length} shorts. El primero: ${shorts[0]?.title}` },
+  "Canal por su @": async () => { const c = await api("/api/channel?q=@NASA"); return `${c.name}, ${c.uploads}` },
+  "Modelo $": async () => { const p = await makePlan(ask, "Shorts de IA en español e inglés, 12 minutos", { taste: [], note: "", langs: ["es", "en"], model: DEFAULT_MODEL }); return `${p.kind}, ${p.minutes} min, busca: ${p.want.queries.join(" | ")}` },
+  "Resumen hablado $": async () => { if (!shorts.length) throw new Error("Prueba antes YouTube"); const o = shorts[0], v = await api("/api/voice", { method: "POST", body: { id: o.id, title: o.title, channel: o.channel, sec: o.sec } }); audio.src = `/api/voice/${o.id}.mp3`; audio.play().catch(() => {}); return `${Math.round(v.seconds)} s de audio${v.cached ? ", ya estaba hecho" : `, ${v.cost.toFixed(3)} $`}. ${v.script}` },
+  "Programa de 3 minutos $": async tell => { if (!shorts.length) throw new Error("Prueba antes YouTube"); return program("solo", tell) },
+  "Programa a dos voces $": async tell => { if (!shorts.length) throw new Error("Prueba antes YouTube"); return program("duo", tell) },
+};
+for (const [name, f] of Object.entries(tests)){
+  const out = h("p", { class: "soft", role: "status" }), b = h("button", { type: "button", class: "btn", onclick: async () => {
+    b.disabled = true; out.className = "soft"; out.textContent = "Probando…";
+    try { out.textContent = "Funciona. " + await f(t => { out.textContent = t }); out.className = "ok" } catch (e){ out.textContent = "Falla: " + e.message; out.className = "bad" }
+    b.disabled = false;
+  } }, name);
+  $("tests").append(h("li", {}, b, out));
+}
+$("login").onsubmit = async e => { e.preventDefault(); const r = await fetch("/api/login", { method: "POST", body: JSON.stringify({ code: $("code").value }) }); $("login").hidden = r.ok; if (!r.ok) alert("Ese código no vale") };
+if ((await fetch("/api/usage")).ok) $("login").hidden = true;
+</script>
+</body>
+</html>

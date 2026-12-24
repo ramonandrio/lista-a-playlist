@@ -1,0 +1,17 @@
+{
+  "name": "sintonia",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787 --test-scheduled",
+    "dev:fake": "node scripts/dev-fake.mjs",
+    "test": "node --test --test-force-exit \"tests/unit/*.test.js\"",
+    "e2e": "node scripts/e2e.mjs",
+    "claves": "node scripts/claves.mjs",
+    "programa": "node scripts/programa.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "wrangler": "4.177.0"
+  }
+}

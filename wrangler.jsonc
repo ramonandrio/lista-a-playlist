@@ -1,0 +1,17 @@
+{
+  // Publica juntos la web (carpeta app/) y el servidor (carpeta worker/).
+  // La base de datos (DB) y el almacén de audios (AUDIO) se crean solos la primera vez que se publica: no hay que poner sus identificadores.
+  // Las claves NO van aquí: se ponen en el panel de Cloudflare y, para probar en local, en .dev.vars (que nunca se sube).
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sintonia",
+  "main": "worker/main.js",
+  "compatibility_date": "2026-12-24",
+  "assets": { "directory": "app", "binding": "ASSETS", "run_worker_first": ["/api/*", "/podcast/*"] },
+  "d1_databases": [{ "binding": "DB" }],
+  "kv_namespaces": [{ "binding": "AUDIO" }],
+  "workflows": [{ "name": "sintonia-programas", "binding": "PROGRAMS", "class_name": "ProgramWorkflow" }],
+  "triggers": { "crons": ["7,37 * * * *"] },
+  "vars": { "SHOW_NAME": "Mi informativo", "MONTHLY_LIMIT_USD": "15" },
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

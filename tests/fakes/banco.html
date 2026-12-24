@@ -1,0 +1,8 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><title>Banco</title><link rel="stylesheet" href="/css/base.css"><button id="go">Empezar</button><div class="player small"><div class="frame"><div id="slot"></div><div id="slot2"></div></div></div><audio id="audio"></audio><audio id="audio3"></audio><p id="status" role="status" hidden></p>
+<script type="module">
+import { createVideoPlayer } from "/js/video-player.js"; import { createAudioPlayer } from "/js/audio-player.js"; import { voice, yt, ask, api } from "/js/api.js"; import { docs, prefs, setPrefs } from "/js/session.js"; import { h, icon, iconButton, say, swap } from "/js/ui/dom.js"; import { buildList } from "/js/core/planner.js"; import * as pb from "/js/playback.js"; import * as bl from "/js/builder.js";
+const log = window.log = [], set = window.set = { rate: 1.5, subs: true }; window.vq = ["s1", "bad1", "s2", "s3"].map(k => ({ key: k, id: k }));
+window.video = createVideoPlayer({ slot: document.getElementById("slot"), queue: () => window.vq, settings: () => set, on: (e, d) => log.push([e, d]) });
+window.aq = []; window.audio2 = createAudioPlayer({ audio: document.getElementById("audio"), queue: () => window.aq, settings: () => set, on: (e, d) => e !== "time" && log.push([e, d]) });
+pb.setup({ slot: document.getElementById("slot2"), sound: document.getElementById("audio3") }); Object.assign(window, { pb, bl, voice, yt, ask, api, docs, prefs, setPrefs, h, icon, iconButton, say, swap, buildList }); document.getElementById("go").onclick = () => window.start(); window.listo = true;
+</script></html>

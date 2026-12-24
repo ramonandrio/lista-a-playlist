@@ -1,0 +1,185 @@
+/* Hoja de estilos de la web nueva. Móvil primero; a partir de 900 px, dos columnas.
+   La idea: la Braun SK 4 de Dieter Rams (1956). Menos, pero mejor. Solo hay tres cosas:
+     líneas   separan y miden, como las ranuras y la escala de la radio
+     aguja    lo único de color: dice dónde estás (duración, avance, lo que suena, la sección)
+     círculo  reproducir. Es el guiño a Vico Magistretti y su lámpara Eclisse: en pausa asoma un gajo de color; al sonar se descubre entero
+   Sin sombras, degradados, brillos ni tarjetas. Si dudas entre poner algo o no, no lo pongas. */
+
+/* ---------- Valores ---------- */
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#f2f3f1,#171817); --field:light-dark(#ffffff,#0e0f0e); --text:light-dark(#1b1c1b,#ecedea); --soft:light-dark(#646966,#a0a5a2); --line:light-dark(#cfd2cf,#363937);
+  --accent:light-dark(#e8501f,#ff6b3d); --ink:#1b1c1b;
+  --ok:light-dark(#1c6b3c,#8bd3a5); --warn:light-dark(#7a5200,#e9bd62); --bad:light-dark(#b0261c,#ff9d92);
+  --sans:"Helvetica Neue",Helvetica,"Nimbus Sans",Arial,sans-serif;
+  --r:4px; --tap:44px; --tabs:52px; --m:20px;
+}
+
+/* ---------- Base ---------- */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.4 var(--sans);overflow-x:clip}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+h1{font-size:24px;line-height:1.15;font-weight:500;letter-spacing:-.02em}
+h2{font-size:15px;line-height:1.3;font-weight:400;color:var(--soft)}
+b{font-weight:500}
+a{color:inherit;text-decoration-thickness:1px;text-underline-offset:4px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+svg.i{width:24px;height:24px;flex:none;fill:currentColor}
+:focus-visible{outline:2px solid #2f63f0;outline-offset:2px}
+.soft{color:var(--soft);font-size:15px}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.clamp1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.section{padding:32px var(--m) 0}.section>h2{padding-bottom:8px;border-bottom:1px solid var(--line)}
+
+/* ---------- Botones ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:var(--tap);padding:0 18px;border:1px solid currentColor;border-radius:var(--r);background:none;font-weight:500;text-decoration:none}
+.btn.main{width:100%;min-height:52px;border-color:var(--text);background:var(--text);color:var(--bg)}
+.btn:disabled{opacity:.4;cursor:default}
+.ico{display:inline-grid;place-items:center;width:var(--tap);height:var(--tap);flex:none;border:0;border-radius:50%;background:none;color:inherit}
+.ico[aria-pressed=true]{color:var(--accent)}
+.link{border:0;background:none;padding:0;min-height:var(--tap);font-size:15px;text-align:start;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+.go{width:18px!important;height:18px!important;color:var(--soft)} /* flecha al final de una fila: abre otra pantalla. Sin flecha, solo informa */
+/* El círculo. Todo botón de reproducir lleva la clase play, y además on mientras suena. */
+.play{position:relative;display:inline-grid;place-items:center;flex:none;overflow:hidden;border:1px solid var(--text);border-radius:50%;color:var(--text);background:var(--accent)}
+.play::before{content:"";position:absolute;inset:-1px;border:1px solid var(--text);border-radius:50%;background:var(--bg);transform:translateX(-16%);transition:transform .4s cubic-bezier(.2,.9,.3,1)}
+.play.on{border-color:var(--accent);color:var(--ink)}.play.on::before{transform:translateX(-102%)}
+.play svg{position:relative}
+.btn.sun{justify-content:flex-start;gap:14px;width:100%;min-height:56px;padding:0;border:0;font-size:17px}.sun .play{width:56px;height:56px}
+
+/* ---------- Inicio ---------- */
+.brand{display:flex;align-items:center;min-height:56px;padding:0 var(--m);font-size:15px;font-weight:500}
+.hero{display:grid;gap:14px;padding:12px var(--m) 0}
+.ask{display:grid;grid-template-columns:1fr auto;align-items:end;border:1px solid var(--line);border-radius:var(--r);padding:2px 2px 2px 14px;background:var(--field)}
+.ask textarea{grid-row:1;border:0;outline:0;background:none;resize:none;min-height:76px;padding:12px 0;font-size:17px;line-height:1.35}
+.ask:focus-within{border-color:var(--text)}
+.ask textarea::placeholder{color:var(--soft)}
+.again{display:block;width:100%;min-height:52px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:start}
+.resume{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}.resume .grow{flex:1}.resume .play{width:48px;height:48px}
+
+/* ---------- Dial: la escala de sintonía elige la duración ---------- */
+.dial{position:relative;padding:10px 0 4px}
+.dial header{display:flex;justify-content:space-between;align-items:baseline}
+.dial label{color:var(--soft);font-size:15px}
+.dial output{font-size:17px;font-weight:500;font-variant-numeric:tabular-nums}
+/* La zona que responde al dedo llega hasta los bordes de la pantalla: el primer y el último número están pegados a ellos. */
+.scale{position:relative;cursor:pointer}.scale::before,.band::before{content:"";position:absolute;inset:0 calc(-1*var(--m))}
+.dial input{appearance:none;-webkit-appearance:none;display:block;width:100%;height:var(--tap);margin:0;background:
+  repeating-linear-gradient(90deg,var(--text) 0 1px,transparent 1px calc((100% - 1px)/9)) 0 50%/100% 20px no-repeat,
+  repeating-linear-gradient(90deg,var(--soft) 0 1px,transparent 1px calc((100% - 1px)/45)) 0 50%/100% 8px no-repeat}
+.dial input::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:36px;background:var(--accent)}
+.dial input::-moz-range-thumb{width:3px;height:36px;border:0;border-radius:0;background:var(--accent)}
+.dial .marks{display:flex;justify-content:space-between;padding-bottom:8px;font-size:13px;line-height:1;color:var(--soft);font-variant-numeric:tabular-nums}
+.dial .marks span{width:0;display:flex;justify-content:center;white-space:nowrap}.dial .marks span:first-child{justify-content:flex-start}.dial .marks span:last-child{justify-content:flex-end}
+/* Con la clase on (mientras se prepara algo) la aguja recorre la escala, como quien busca una emisora. */
+.dial.on input{pointer-events:none}.dial.on input::-webkit-slider-thumb{opacity:0}.dial.on input::-moz-range-thumb{opacity:0}
+.dial.on::after{content:"";position:absolute;left:0;bottom:29px;width:3px;height:36px;background:var(--accent);animation:tune 2.2s ease-in-out infinite alternate}@keyframes tune{to{left:calc(100% - 3px)}}
+
+/* ---------- Selector de dos o tres opciones ---------- */
+.seg{display:flex;border:1px solid var(--line);border-radius:var(--r)}
+.seg button{flex:1 1 auto;min-height:var(--tap);padding:0 10px;border:0;border-radius:3px;background:none;font-size:15px;color:var(--soft)}
+.seg button+button{border-left:1px solid var(--line);border-radius:0 3px 3px 0}
+.seg button[aria-pressed=true]{background:var(--field);color:var(--text);font-weight:500}
+.seg button[aria-pressed=true]::before{content:"";display:inline-block;width:3px;height:16px;margin-right:9px;vertical-align:-2px;background:var(--accent)}
+
+/* ---------- Filas ---------- */
+.thumb{flex:none;width:48px;height:64px;border-radius:2px;overflow:hidden;background:var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb.wide{width:80px;height:52px}
+.rows>li{position:relative;display:flex;align-items:center;padding:0 6px 0 var(--m)}
+.rows>li::after{content:"";position:absolute;left:var(--m);right:var(--m);bottom:0;height:1px;background:var(--line)}
+.rows .open{flex:1;display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 0;border:0;background:none;text-align:start}
+.rows .name{font-size:16px;line-height:1.3}
+.rows .meta{margin-top:3px;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.rows .ico{color:var(--soft)}
+.rows .now .name{font-weight:500}
+.rows .now::before,.chapter.now::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;background:var(--accent)}
+.rows .off{opacity:.55}
+
+/* ---------- Cabecera de las pantallas interiores ---------- */
+.top{position:sticky;top:0;z-index:3;display:flex;align-items:center;min-height:56px;padding:0 6px;background:var(--bg)}
+.top h1{flex:1;font-size:17px;letter-spacing:-.01em}.top h1:first-child{padding-left:14px}
+.lead{padding:4px var(--m) 20px;display:grid;gap:18px}
+
+/* ---------- Reproductores ---------- */
+/* Vídeo reducido: YouTube exige que el vídeo se vea y mida al menos 200 x 200 px. Nunca hacerlo más pequeño. */
+.player{--bg:#111211;--text:#ecedea;--soft:#a0a5a2;--line:#363937;--accent:#ff6b3d;position:fixed;inset:auto 0 calc(var(--tabs) + env(safe-area-inset-bottom));z-index:5;background:var(--bg);color:var(--text)}
+.player.small{min-height:200px;padding:0 6px 0 214px}
+.player.small .frame{position:absolute;left:0;top:0;width:200px;height:200px}
+.player.small .ui{display:flex;flex-direction:column;gap:4px;min-height:200px;padding:14px 0 4px}
+.keys{display:flex;justify-content:space-between;align-items:center;max-width:200px;margin:auto 0 6px}.keys .play{width:48px;height:48px}
+.expand{display:block;width:100%;min-height:var(--tap);padding:0;border:0;background:none;color:inherit;text-align:start}.expand svg{width:18px;height:18px;margin-left:4px;vertical-align:-4px;color:var(--soft);transform:rotate(-90deg)}
+.player.full{inset:0;z-index:7;height:100vh;height:100dvh;display:flex;flex-direction:column;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+.player.full .frame{flex:1;width:100%}
+.frame{background:#000;overflow:hidden}.frame iframe{display:block;width:100%;height:100%;border:0}
+/* Audio propio (resúmenes y programas): aquí sí cabe una barra fina. */
+.mini{position:fixed;inset:auto 0 calc(var(--tabs) + env(safe-area-inset-bottom));z-index:5;display:flex;align-items:center;gap:8px;min-height:64px;padding:0 6px 0 var(--m);background:var(--bg);border-top:1px solid var(--line)}
+.mini .expand{flex:1;padding:8px 0}
+.where{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.now-info{display:grid;gap:4px;padding:18px var(--m) 0}.now-info h2{font-size:18px;font-weight:500;color:var(--text)}
+.controls{display:flex;align-items:center;justify-content:space-between;padding:16px 12px}
+.controls .ico{width:52px;height:52px}.controls .play{width:72px;height:72px}.controls .play svg{width:30px;height:30px}
+.tools{display:flex;flex-wrap:wrap;justify-content:space-between;padding:0 12px}
+.tool{min-width:var(--tap);min-height:var(--tap);padding:0 8px;border:0;background:none;font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
+.tool[aria-pressed=true]{color:var(--text)}
+/* La misma escala es la barra de avance: una raya por capítulo y la aguja. */
+.progress{padding:14px var(--m) 0}
+.progress .band{position:relative;height:var(--tap);cursor:pointer;background:repeating-linear-gradient(90deg,var(--soft) 0 1px,transparent 1px calc((100% - 1px)/60)) 0 50%/100% 8px no-repeat}
+.progress .band i{position:absolute;top:12px;width:1px;height:20px;background:var(--text)}
+.progress input{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:var(--tap);margin:0;background:none}
+.progress input::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:36px;background:var(--accent)}.progress input::-moz-range-thumb{width:3px;height:36px;border:0;border-radius:0;background:var(--accent)}
+.script{display:grid;gap:12px;padding:20px var(--m) 0;font-size:17px;line-height:1.5}
+.progress .times{display:flex;justify-content:space-between}
+
+/* ---------- Programas (etapa 2) ---------- */
+.chapter{position:relative;display:grid;gap:4px;margin:0 var(--m);padding:14px 0;border-bottom:1px solid var(--line)}
+.chapter.now::before{left:calc(-1*var(--m))}
+.verdict{font-size:14px}
+.chapter .open{min-height:var(--tap);padding:0;border:0;background:none;text-align:start}
+.sources{display:flex;flex-wrap:wrap;gap:0 16px;font-size:14px;color:var(--soft)}.sources a{padding:8px 0}
+
+/* ---------- Ajustes ---------- */
+.set{padding-top:28px}.set>h2{margin:0 var(--m);padding-bottom:8px;border-bottom:1px solid var(--line)}
+.set li>*{width:calc(100% - 2*var(--m));margin:0 var(--m)}
+.item{display:flex;align-items:center;gap:12px;min-height:56px;padding:9px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:start;text-decoration:none}
+.item .grow{flex:1}.item small{display:block;font-size:14px;color:var(--soft)}
+.switch{appearance:none;-webkit-appearance:none;flex:none;width:48px;height:28px;margin:0;border:1px solid var(--text);border-radius:14px;background:none;position:relative;cursor:pointer}
+.switch::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--text);transition:left .15s}
+.switch:checked{border-color:var(--accent);background:var(--accent)}.switch:checked::after{left:23px;background:var(--ink)}
+.field{display:grid;gap:6px;font-size:15px;color:var(--soft)}
+.field input,.field textarea,.field select{width:100%;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--field);color:var(--text);font-size:16px}
+
+/* ---------- Menú y hoja de opciones ---------- */
+.tabs{position:fixed;inset:auto 0 0;z-index:5;display:flex;height:calc(var(--tabs) + env(safe-area-inset-bottom));padding:0 var(--m) env(safe-area-inset-bottom);background:var(--bg)}
+.tabs::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:var(--line)}
+.tabs a{position:relative;flex:1;display:grid;place-items:center;font-size:14px;color:var(--soft);text-decoration:none}
+.tabs a[aria-current=page]{color:var(--text)}.tabs a[aria-current=page]::before{content:"";position:absolute;top:0;width:3px;height:10px;background:var(--accent)}
+.sheet{position:fixed;inset:auto 0 0;z-index:8;width:auto;max-width:none;max-height:86dvh;overflow:auto;margin:0;padding:10px var(--m) max(14px,env(safe-area-inset-bottom));border:0;background:var(--bg);color:var(--text)}
+.sheet::backdrop{background:#0009}
+.sheet .item{width:100%}.sheet .item:last-child{border-bottom:0}
+.note{margin:0 var(--m);padding:12px 0;font-size:15px;color:var(--soft)}
+
+/* Hueco para lo que va fijo abajo */
+body{padding-bottom:calc(var(--tabs) + env(safe-area-inset-bottom) + 32px)}
+body.with-mini{padding-bottom:calc(var(--tabs) + 100px)}
+body.with-video{padding-bottom:calc(var(--tabs) + 232px)}
+
+/* ---------- Móvil en horizontal ---------- */
+@media(max-height:500px) and (orientation:landscape){
+  :root{--m:max(20px,env(safe-area-inset-left))}
+  .player.full{flex-direction:row;padding-bottom:0}.player.full .ui{flex:none;width:300px;display:grid;align-content:center;padding-right:env(safe-area-inset-right)}
+  .player.small{left:auto;width:400px}body.with-video{padding:0 400px calc(var(--tabs) + 32px) 0}
+}
+/* ---------- Pantallas anchas ---------- */
+@media(min-width:900px) and (min-height:501px){
+  body{padding:0 0 40px 200px}
+  .tabs{inset:0 auto 0 0;width:200px;height:auto;flex-direction:column;padding:64px 0 0}
+  .tabs::before{left:auto;top:0;bottom:0;right:0;width:1px;height:auto}
+  .tabs a{flex:none;place-items:center start;min-height:var(--tap);padding:0 28px;font-size:16px}.tabs a[aria-current=page]::before{left:0;top:10px;height:24px}
+  main{max-width:640px;margin:0 auto;padding-top:24px}
+  .player.small,.mini{inset:auto 0 0 200px}
+  .sheet{inset:0;margin:auto;width:420px;height:max-content}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

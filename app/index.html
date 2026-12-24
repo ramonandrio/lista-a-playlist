@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sintonía</title>
+<meta name="theme-color" content="#f2f3f1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#171817" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="img/icono.svg"><link rel="apple-touch-icon" href="img/icono-180.png">
+<link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/app.css">
+<!-- Sin «manifest» a propósito: instalada como app en el iPhone, el audio se corta al salir de ella (fallo de Apple). -->
+</head>
+<body>
+<main id="view"></main>
+<!-- Los reproductores están fuera de <main> y no se crean ni se mueven nunca: si no, el vídeo se cortaría al cambiar de pantalla. -->
+<section class="player" id="player" aria-label="Reproductor de vídeo" hidden><div class="frame"><div id="yt"></div></div><div class="ui" id="player-ui"></div></section>
+<section class="mini" id="mini" aria-label="Sonando ahora" hidden></section>
+<audio id="audio" preload="auto"></audio>
+<nav class="tabs" id="tabs" aria-label="Principal" hidden></nav>
+<dialog class="sheet" id="sheet"></dialog>
+<p id="status" class="toast" role="status" hidden></p>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
