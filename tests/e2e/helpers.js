@@ -26,8 +26,8 @@ export const test = base.extend({
   },
 });
 export const box = async l => { await expect(l).toBeVisible(); return l.boundingBox() }; // espera a que se vea y la mide
-// Lo que es demasiado pequeño para el dedo: menos de 44 × 44 px, o de 24 px de alto si es un enlace dentro de un texto. Tiene que salir vacío.
-export const tiny = page => page.locator("button:visible, a:visible, input:visible, select:visible, textarea:visible").evaluateAll(els => els.map(e => [e, (e.type === "range" ? e.parentElement : e.closest("label") || e).getBoundingClientRect(), !!e.closest(".sources, p:not(.toast)")])
+// Lo que es demasiado pequeño para el dedo: menos de 44 × 44 px, o de 24 px de alto si es un enlace dentro de un texto. Tiene que salir vacío. Lo que se redibuja mientras se mide ya no está en la página, y no cuenta.
+export const tiny = page => page.locator("button:visible, a:visible, input:visible, select:visible, textarea:visible").evaluateAll(els => els.filter(e => e.isConnected).map(e => [e, (e.type === "range" ? e.parentElement : e.closest("label") || e).getBoundingClientRect(), !!e.closest(".sources, p:not(.toast)")])
   .filter(([, r, inText]) => inText ? r.height < 24 : r.height < 44 || r.width < 44).map(([e, r]) => `${(e.getAttribute("aria-label") || e.textContent || e.type).trim().slice(0, 40)}: ${Math.round(r.width)} × ${Math.round(r.height)}`));
 // Un dedo de verdad: baja en el primer punto, pasa por los demás y sube. Los puntos son [x, y], de 0 a 1 dentro del elemento.
 export const finger = async (page, target, points) => {

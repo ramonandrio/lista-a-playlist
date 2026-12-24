@@ -6,7 +6,7 @@ import { api } from "../api.js";
 import { longTime } from "../core/text.js";
 import { h, icon, iconButton, say, swap } from "./dom.js";
 import { listRow, segment, sheet, thumb } from "./parts.js";
-import { itemMenu } from "./item-menu.js";
+import { itemMenu, toYouTube } from "./item-menu.js";
 import { openSave } from "./save.js";
 import { openShare } from "./share.js";
 import { canRepeat, toggleHabitual, toggleText } from "./habitual.js";
@@ -70,6 +70,7 @@ function listMenu(id, go, fail){
   // Mientras siguen llegando canciones, el creador vuelve a guardar la lista: cambiar el nombre o borrarla no duraría.
   if (builder.state?.id === id) return sheet("Opciones de la lista", [h("p", { class: "note" }, "Podrás cambiar el nombre o eliminarla cuando termine.")]);
   sheet("Opciones de la lista", [
+    list.type === "songs" && { text: "Escuchar con el móvil bloqueado", detail: "Abre la lista en YouTube. Necesita Premium", ...toYouTube(list, playback.now?.id === id ? playback.now.key : docs.get("play", id)?.key) },
     list.more && searchMoreOption(id, fail),
     canRepeat(list) && { text: toggleText(list), detail: "Para repetir esta búsqueda con un toque", onclick: () => toggleHabitual(docs.get("list", id)) },
     { text: "Modo coche", onclick: () => drive(id, go) },

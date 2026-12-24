@@ -60,14 +60,15 @@ function modeOption(listId, key){
   return { text: other === "audio" ? "Escuchar en español" : "Ver el vídeo", onclick: () => start("list", listId, { key, mode: other }) };
 }
 
-function youtubeLinks(list, row){
-  const from = list.items.filter(i => i.on || i.key === row.key);
-  const rest = from.slice(from.findIndex(i => i.key === row.key)).map(i => chosen(i).id);
-  return [
-    { text: "Abrir en YouTube", href: "https://www.youtube.com/watch?v=" + chosen(row).id },
-    { text: "Seguir la lista en YouTube", detail: "Con Premium, sigue sonando con el móvil bloqueado", href: openInYouTube(rest) },
-  ];
+// Para seguir en YouTube desde una fila. Lo de aquí se para: si no, al volver sonarían los dos.
+export function toYouTube(list, key){
+  const from = list.items.filter(i => i.on || i.key === key);
+  return { href: openInYouTube(from.slice(Math.max(0, from.findIndex(i => i.key === key))).map(i => chosen(i).id)), onclick: pause };
 }
+const youtubeLinks = (list, row) => [
+  { text: "Abrir en YouTube", href: "https://www.youtube.com/watch?v=" + chosen(row).id, onclick: pause },
+  { text: "Seguir la lista en YouTube", detail: "Con Premium, sigue sonando con el móvil bloqueado", ...toYouTube(list, row.key) },
+];
 
 export const isFollowed = version => !!docs.get("source", version.channelId);
 

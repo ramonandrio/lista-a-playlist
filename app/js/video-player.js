@@ -12,9 +12,9 @@ export const openInYouTube = ids => "https://www.youtube.com/watch_videos?video_
 /* slot: elemento vacío que YouTube sustituye por el vídeo. Tiene que estar SIEMPRE en el mismo sitio de la página: si se mueve o se vuelve a crear, el vídeo se corta.
    queue(): [{key, id}] con lo que hay que reproducir, siempre al día; el que suena debe seguir en la lista aunque se aparte.
    settings(): {rate, subs}. La velocidad y si se quieren subtítulos en español.
-   on(evento, datos): "play" {key} empieza otro · "state" {playing} · "note" {text} · "done" {key} visto entero · "skip" {key, seen} saltado, seen de 0 a 1 · "end" se acabó la lista · "rate" {rate} cambiada en el menú de YouTube */
+   on(evento, datos): "play" {key} empieza otro · "state" {playing} · "note" {text} · "done" {key} visto entero · "skip" {key, seen} saltado, seen de 0 a 1 · "end" se acabó la lista · "back" {} se había parado al bloquear el móvil o salir de la web, y ya sigue · "rate" {rate} cambiada en el menú de YouTube */
 export function createVideoPlayer({ slot, queue, settings, on }){
-  let yt = null, ready = false, key = null, id = "", errors = 0, nudge = 0, rated = "", subbed = "", subTimer = 0, lock = null, wantLock = false, resume = false;
+  let yt = null, ready = false, key = null, id = "", errors = 0, nudge = 0, rated = "", subbed = "", subTimer = 0, lock = null, wantLock = false, resume = false, stopped = false; // stopped: la ha parado la persona
 
   // Mientras suena, la pantalla no se apaga sola: YouTube se para si el móvil se bloquea.
   async function awake(yes){
@@ -53,16 +53,18 @@ export function createVideoPlayer({ slot, queue, settings, on }){
   }
   document.addEventListener("visibilitychange", () => {
     if (!ready || !key) return;
-    if (document.hidden){ resume = [1, 3].includes(yt.getPlayerState()); return }
+    if (document.hidden){ resume = !stopped && [1, 3].includes(yt.getPlayerState()); return }
     if (wantLock) awake(true);
-    if (resume && yt.getPlayerState() === 2) yt.playVideo(); // sigue donde estaba al volver
-    resume = false;
+    if (!resume) return; resume = false;
+    // Sigue donde estaba al volver. Se mira dos veces porque el aviso de que se había parado puede llegar un poco después.
+    const v = id, go = () => { if (id !== v || !key || stopped || document.hidden || yt.getPlayerState() !== 2) return false; yt.playVideo(); on("back", {}); return true };
+    if (!go()) setTimeout(go, 700);
   });
   const events = {
     onReady(){ ready = true; if (!key) yt.stopVideo(); else { if (id !== events.first) yt.loadVideoById(id); watch() } },
     onStateChange({ data }){
       if (!key) return;
-      if (data === 1){ errors = 0; clearTimeout(nudge); on("state", { playing: true }); awake(true); if (rated !== id) applyRate(); applySubs() }
+      if (data === 1){ errors = 0; stopped = false; clearTimeout(nudge); on("state", { playing: true }); awake(true); if (rated !== id) applyRate(); applySubs() }
       if (data === 2){ on("state", { playing: false }); if (!document.hidden) awake(false) }
       if (data === 0){ on("done", { key }); step(1) }
     },
@@ -77,7 +79,7 @@ export function createVideoPlayer({ slot, queue, settings, on }){
   // La primera vez tiene que llamarse desde un clic: si no, el móvil no deja que suene.
   function play(k){
     const cur = queue().find(x => x.key === k); if (!cur) return;
-    key = k; id = cur.id; rated = subbed = ""; on("play", { key: k });
+    key = k; id = cur.id; rated = subbed = ""; stopped = false; on("play", { key: k });
     loadYT().then(() => {
       if (key !== k) return;
       if (yt){ if (ready){ yt.loadVideoById(id); watch() } return }
@@ -93,8 +95,8 @@ export function createVideoPlayer({ slot, queue, settings, on }){
     play,
     next(){ if (ready && yt.getDuration() > 0 && yt.getCurrentTime() > 1) on("skip", { key, seen: yt.getCurrentTime() / yt.getDuration() }); errors = 0; step(1) },
     prev(){ errors = 0; step(-1) },
-    toggle(){ if (ready) yt.getPlayerState() === 1 ? yt.pauseVideo() : yt.playVideo() },
-    pause(){ if (ready) yt.pauseVideo() },
+    toggle(){ if (!ready) return; stopped = yt.getPlayerState() === 1; if (stopped) yt.pauseVideo(); else yt.playVideo() },
+    pause(){ stopped = true; if (ready) yt.pauseVideo() },
     refresh(){ if (ready && key){ applyRate(); subbed = ""; applySubs() } }, // tras cambiar la velocidad o los subtítulos
     close(){ clearTimeout(nudge); clearTimeout(subTimer); awake(false); key = null; if (ready) yt.stopVideo() },
     get key(){ return key },

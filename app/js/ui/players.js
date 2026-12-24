@@ -3,8 +3,8 @@
 import { close, loud, next, playback, prev, retry, setRate, setSubs, toggle, vote, voteOf } from "../playback.js";
 import { docs, prefs, setPrefs } from "../session.js";
 import { ago } from "../core/text.js";
-import { h, icon, iconButton, swap } from "./dom.js";
-import { dislike, itemMenu } from "./item-menu.js";
+import { h, icon, iconButton, say, swap } from "./dom.js";
+import { dislike, itemMenu, toYouTube } from "./item-menu.js";
 
 const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
 const player = document.getElementById("player"), ui = document.getElementById("player-ui"), mini = document.getElementById("mini");
@@ -95,6 +95,15 @@ function drawVideo(n){
   if (big) document.body.style.setProperty("--free", ui.offsetHeight + "px");
 }
 
+// YouTube no permite que una web siga sonando sin verse. Se cuenta la primera vez que pasa con música; los shorts ya tienen su resumen hablado.
+let told = false;
+function explainStop(n){
+  const list = n.kind === "songs" && docs.get("list", n.id); if (!list || told) return;
+  told = true;
+  const { href, onclick } = toYouTube(list, n.key);
+  say("YouTube se para al bloquear el móvil. En su app sigue sonando, con Premium.", { action: ["Seguir allí", onclick, href] });
+}
+
 /* ---------- Barra fina de los audios ---------- */
 
 const screenOf = n => n.type === "program" ? "#/programa/" + n.id : "#/sonando";
@@ -135,6 +144,7 @@ function draw(){
 player.classList.add("small");
 playback.subscribe(draw);
 playback.onTime(followChapter);
+playback.onBack(explainStop);
 addEventListener("hashchange", draw);
 // Quitar un vídeo, deshacer o cambiar el tamaño no pasa por playback, pero sí cambia lo que se lee aquí.
 docs.subscribe(kinds => { if (["list", "taste", "pref", "program"].some(k => kinds.has(k))) draw() });

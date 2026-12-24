@@ -25,9 +25,9 @@ export function swap(box, ...kids){
   if (scrollY !== y) scrollTo(0, y);
 }
 let hide = 0;
-// Avisos breves, en el elemento #status (role="status"). action: ["Deshacer", f] añade un botón. sticky: se queda hasta el siguiente aviso.
+// Avisos breves, en el elemento #status (role="status"). action: ["Deshacer", f] añade un botón; con una dirección detrás, ["Abrir", f, href], un enlace a otra pestaña. sticky: se queda hasta el siguiente aviso.
 export function say(text, { sticky = false, action } = {}){
   const s = document.getElementById("status"); clearTimeout(hide); s.replaceChildren(text || ""); s.hidden = !text;
-  if (text && action) s.append(h("button", { type: "button", onclick: () => { say(""); action[1]() } }, action[0]));
+  if (text && action){ const [label, run, href] = action; s.append(h(href ? "a" : "button", { ...(href ? { href, target: "_blank", rel: "noopener" } : { type: "button" }), onclick: () => { say(""); run() } }, label)) }
   if (text && !sticky) hide = setTimeout(() => { s.hidden = true }, action ? 10_000 : 7000);
 }

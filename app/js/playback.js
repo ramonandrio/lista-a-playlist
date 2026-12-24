@@ -12,7 +12,7 @@ export const kindOf = data => data?.type === "songs" ? "songs" : "shorts"; // la
    quiet: ha empezado solo, al crear una lista; el vídeo se enseña en pequeño para no taparla
    key: la fila que suena (en un programa, su id). waiting: preparándose. note: aviso para enseñar. info: {script, seconds} del resumen */
 let now = null, video = null, audio = null, saved = 0;
-const listeners = new Set(), ticks = new Set();
+const listeners = new Set(), ticks = new Set(), backs = new Set();
 // null: ya no suena nada. Si no suena nada, un cambio solo avisa: no puede inventarse un «now» vacío.
 const change = patch => { now = patch && now ? { ...now, ...patch } : null; for (const f of listeners) f(now) };
 // Lo que suena sigue en la cola aunque se aparte, para saber cuál va después.
@@ -38,6 +38,7 @@ const events = {
   done: d => feelKey(d.key, 1),
   skip: d => feelKey(d.key, d.seen >= .7 ? 1 : d.seen < .3 ? -1 : 0), // saltarlo enseguida cuenta un poco en contra
   end: () => { change({ playing: false, waiting: false, ended: true, note: now.type === "list" ? "Fin de la lista." : "Fin del programa." }); remember({ done: true, t: 0 }) },
+  back: () => { for (const f of backs) f(now) },
   rate: d => setRate(d.rate),
   time: d => { now.at = d.at; now.length = d.length; for (const f of ticks) f(d); if (Math.abs(d.at - saved) > 15){ saved = d.at; remember() } },
 };
@@ -86,5 +87,6 @@ export const playback = {
   current(){ const i = items().find(x => x.key === now?.key); return i ? chosen(i) : null },
   place(){ const q = items(), n = q.findIndex(i => i.key === now?.key); return { n: n + 1, of: q.length } },
   subscribe(f){ listeners.add(f); return () => listeners.delete(f) }, // cambia lo que suena o cómo
+  onBack(f){ backs.add(f); return () => backs.delete(f) }, // el vídeo se había parado al bloquear el móvil o salir de la web, y ya sigue
   onTime(f){ ticks.add(f); return () => ticks.delete(f) }, // {at, length} varias veces por segundo, solo en audios
 };
