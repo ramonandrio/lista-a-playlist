@@ -34,8 +34,9 @@ export async function searchShorts(yt, want, state = null, { skip = new Set(), n
     } catch (e){ if (!pages.length) throw e; break } // con lo que ya hay se puede hacer la lista
   }
   // Se alternan los resultados de cada búsqueda para que todas estén representadas.
+  const origin = new Map(); pages.forEach((ids, k) => ids.forEach(id => { if (!origin.has(id)) origin.set(id, want.queries[jobs[k]]) })); // para saber qué búsqueda da buenos vídeos
   const mixed = Array.from({ length: Math.max(0, ...pages.map(p => p.length)) }, (_, n) => pages.map(p => p[n])).flat().filter(id => id && !skip.has(id));
-  let options = (await details(yt, mixed)).filter(o => o.short);
+  let options = (await details(yt, mixed)).filter(o => o.short).map(o => ({ ...o, by: origin.get(o.id) }));
   const names = (want.channels || []).map(plain).filter(Boolean), own = options.filter(o => names.some(n => plain(o.channel).includes(n)));
   if (own.length) options = own;
   return { options, state: s.next.some(Boolean) ? s : null };

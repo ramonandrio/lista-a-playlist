@@ -16,6 +16,7 @@ const say = n => Array.from({ length: n }, (_, i) => "palabra" + i).join(" ") + 
 function answer(kind, text){
   if (kind === "plan") return { minutes: 0, songs: [], searches: [], order: "relevance", days: 0, language: "", channels: [], message: "", name: "", sources: "mix", ...plan(/Request: (.*)/.exec(text)?.[1] || "") };
   if (kind === "pick") return { keep: text.split("\n").filter(l => /^\d+\. /.test(l) && !/BEBÉ/.test(l)).map(l => parseInt(l)) };
+  if (kind === "tune") return { searches: ["novedades IA hoy", "AI news"], why: "He cambiado la primera: saltas casi todo lo que trae." };
   if (kind === "brief") return { seen: true, script: "Este vídeo cuenta, en pocas palabras, una novedad de prueba." };
   if (kind === "note") return { seen: true, what: "El vídeo presenta una novedad.", claims: [{ text: "El modelo cuesta 10 euros al mes", type: "fact" }], kind: "news", topic: "novedad de prueba" };
   if (kind === "outline"){ const n = (text.match(/^\d+\. /gm) || []).length; return { title: "Lo último en IA", chapters: [{ title: "Un modelo que trabaja solo", videos: [1, 2].filter(x => x <= n), minutes: 2, angle: "" }, { title: "Agentes que reservan viajes", videos: [3].filter(x => x <= n), minutes: 1, angle: "" }], checks: [{ chapter: 1, claim: "Cuesta 10 euros al mes", query: "precio modelo" }, { chapter: 2, claim: "Reserva viajes solo", query: "agentes viajes" }], dropped: [] } }

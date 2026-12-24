@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fakeD1 } from "../fakes/d1.js";
 import { isAllowed, login, feedToken } from "../../worker/auth.js";
+import { youtube } from "../../worker/youtube.js";
 import { putDocs, docsSince, getDoc, bump, count, cached, sweep } from "../../worker/store.js";
 import { audioResponse } from "../../worker/range.js";
 import { madrid, isDue, quotaDay } from "../../worker/clock.js";
@@ -58,4 +59,9 @@ test("hora de Madrid, también con el cambio de hora", () => {
 test("canal RSS: textos con símbolos y datos que pide Apple", () => {
   const xml = feedXml({ title: "Sintonía", description: "Mi informativo", base: "https://x.dev", token: "abc", episodes: [{ id: "2026-12-24", title: `IA & leyes: "qué" <cambia>`, at: Date.parse("2026-12-24T06:30:00Z"), seconds: 724.4, bytes: 5800000, chapters: [{ title: "Uno & dos", start: 0, sources: [{ title: "A <b>", url: "https://e.com/?a=1&b=2" }] }, { title: "Dos", start: 75.2 }] }] });
   for (const s of ["<title>IA &amp; leyes: &quot;qué&quot; &lt;cambia&gt;</title>", "<pubDate>Thu, 24 Dec 2026 06:30:00 GMT</pubDate>", 'url="https://x.dev/podcast/abc/2026-12-24.mp3" length="5800000" type="audio/mpeg"', "<itunes:duration>724</itunes:duration>", "<itunes:block>Yes</itunes:block>", "00:01:15 Dos"]) assert.ok(xml.includes(s), s);
+});
+test("las búsquedas de shorts se guardan un día, para que mañana traigan otros; las de canciones, siete", async () => {
+  const e = { DB: fakeD1(), YOUTUBE_API_KEY: "k" }, real = globalThis.fetch; let asked = 0; globalThis.fetch = async () => { asked++; return Response.json({ items: [] }) };
+  try { for (const q of ["ia #shorts", "ia #shorts", "Battiato - Cuccurucucu"]) await youtube(e, "search", { q }) } finally { globalThis.fetch = real }
+  const { results } = await e.DB.prepare("SELECT until FROM cache").all(); assert.equal(asked, 2); assert.deepEqual(results.map(r => Math.round((r.until - Date.now()) / 864e5)).sort(), [1, 7]);
 });

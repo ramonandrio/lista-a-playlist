@@ -1,12 +1,13 @@
 // Inicio: pedir una lista o un programa, seguir por donde ibas, volver a pedir lo de antes y los avisos del informativo.
 import { docs, prefs, setPrefs } from "../session.js";
 import { api } from "../api.js";
-import { build, builder, stop } from "../builder.js";
+import { build, builder, rerun, stop } from "../builder.js";
 import { playback, prime, start, toggle, unprime } from "../playback.js";
 import { longTime } from "../core/text.js";
 import { h, icon, iconButton, say, swap } from "./dom.js";
 import { dial, STEPS } from "./scale.js";
 import { segment } from "./parts.js";
+import { habitualSection } from "./habitual.js";
 
 const EXAMPLES = ["Novedades de IA, 12 minutos", "Canciones parecidas a Franco Battiato, hora y media"];
 const MIC_PROBLEMS = {
@@ -210,13 +211,14 @@ export default function home({ go }){
 
   function drawSections(){
     const shown = morningNews().today;
-    const found = pending(shown?.data.state === "ready" ? shown.id : null), requests = docs.list("request").slice(0, 5);
+    const found = pending(shown?.data.state === "ready" ? shown.id : null), requests = docs.list("request").filter(r => !r.data.saved).slice(0, 5); // los habituales ya tienen su sitio
     const examples = EXAMPLES.map(text => ({ id: text, data: { text } }));
     // Con algo a medias y sin peticiones anteriores no hay ejemplos: solo lo de sus canales.
     const offered = requests.length ? requests : found ? [] : examples;
     const lines = suggestions(offered);
     swap(sections,
       found && resumeSection(found, go),
+      habitualSection(repeat),
       lines.length > 0 && h("div", { class: "section" }, h("h2", {}, requests.length ? "Pedir otra vez" : "Prueba con"), lines.map(askAgain)));
   }
   const drawBelow = () => { drawNotices(); drawSections() };
@@ -238,7 +240,18 @@ export default function home({ go }){
     if (!request) return tell("Escribe qué te apetece escuchar.");
     mic.stop?.();
     if (kind === "program") return askProgram(request); // tarda minutos: no hay nada que dejar preparado para que suene solo
-    prime(); // dentro del clic: sin esto, el iPhone no deja que suene solo después
+    if (await launch(onFirst => build(request, minutes, { onFirst }))) draft = "";
+  }
+
+  // Repite una habitual. Se sube la página para que se vea la aguja trabajando.
+  function repeat(id){
+    scrollTo(0, 0);
+    return launch(() => rerun(id));
+  }
+
+  // Prepara una lista y la pone a sonar. make(onFirst) → id. Hay que llamarla dentro del clic. Devuelve si ha salido bien.
+  async function launch(make){
+    prime(); // sin esto, el iPhone no deja que suene solo después
     tell("");
     let shown = false;
     const show = id => {
@@ -248,14 +261,15 @@ export default function home({ go }){
       start("list", id, { quiet: true });
     };
     try {
-      const id = await build(request, minutes, { onFirst: show });
-      draft = "";
+      const id = await make(show);
       if (!shown) show(id);
+      return true;
     } catch (e){
       unprime();
       const message = e.name === "AbortError" ? "" : e.message;
       tell(message);
       if (shown && message) say(message); // ya está viendo la lista: que se entere allí
+      return false;
     }
   }
 

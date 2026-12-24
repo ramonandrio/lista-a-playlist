@@ -1,10 +1,11 @@
-// Crea listas y las va guardando. Solo una a la vez. Las pantallas miran builder.state y llaman a build, paste, more y stop.
+// Crea listas y las va guardando. Solo una a la vez. Las pantallas miran builder.state y llaman a build, rerun, paste, more y stop.
 import { docs, prefs } from "./session.js";
 import { api, ask, yt } from "./api.js";
 import { buildList, rank } from "./core/planner.js";
 import { details, findSong, searchShorts } from "./core/youtube.js";
 import { parseSongs, plain } from "./core/text.js";
 import { songNames } from "./core/names.js";
+import { tune } from "./core/tune.js";
 
 let ctl = null, state = null; const listeners = new Set(); // state: null o {step, id}. id: la lista que está creciendo; null mientras no exista
 const set = s => { state = s; for (const f of listeners) f(s) };
@@ -22,7 +23,9 @@ async function busy(f){
   ctl = new AbortController(); set({ step: "", id: null });
   try { return await f(ctl.signal, (step, id = state.id) => set({ step, id })) } finally { ctl = null; set(null) }
 }
-function rememberRequest(text, minutes){ const id = plain(text).slice(0, 80), old = docs.get("request", id); docs.put("request", id, { text, minutes, n: (old?.n || 0) + 1 }) }
+export const habitualId = text => plain(text).slice(0, 80); // la misma petición, con o sin tildes, es la misma
+function rememberRequest(text, minutes){ const id = habitualId(text), old = docs.get("request", id); docs.put("request", id, { ...old, text, minutes, n: (old?.n || 0) + 1 }) }
+const finished = (base, l) => ({ ...base, name: l.name, type: l.kind, minutes: l.minutes, want: l.want, sources: l.sources, more: l.more, items: unique([...l.items, ...l.dropped].map(row)), warn: l.warn });
 
 /* Devuelve el id de la lista. onFirst(id): en las listas de canciones se llama en cuanto hay una que ya puede sonar.
    Errores: AbortError si se ha parado; AIError o ApiError con un message listo para enseñar. */
@@ -32,8 +35,32 @@ export const build = (text, minutes, { onFirst = () => {} } = {}) => busy(async 
     if (kind === "step") return tell(d);
     rows.push(row(d)); if (rows.length === 1 || rows.length % 4 === 0) docs.put("list", id, { ...base, items: [...rows] }); if (rows.length === 1){ tell(state.step, id); onFirst(id) }
   }, signal).catch(e => { if (rows.length && e.name === "AbortError") return null; throw e }); // si se para a mitad, se guarda lo que haya
-  docs.put("list", id, l ? { ...base, name: l.name, type: l.kind, minutes: l.minutes, want: l.want, more: l.more, items: unique([...l.items, ...l.dropped].map(row)), warn: l.warn } : { ...base, items: unique(rows) });
+  docs.put("list", id, l ? finished(base, l) : { ...base, items: unique(rows) });
   rememberRequest(text, minutes); return id;
+});
+/* ---------- Habituales: repetir una lista con las búsquedas que ya funcionaron ---------- */
+const CHEAP = "anthropic/claude-haiku-5.5"; // al repetir solo hay que quitar lo que no pega: basta el modelo más barato
+const passes = id => docs.list("list").map(l => l.data).filter(l => l.request && habitualId(l.request) === id);
+export const habitualOf = list => list.request ? docs.get("request", habitualId(list.request))?.saved || null : null;
+export function keepHabitual(list){
+  const id = habitualId(list.request), old = docs.get("request", id) || { text: list.request, minutes: list.minutes, n: 1 };
+  docs.put("request", id, { ...old, saved: { name: list.name, minutes: list.minutes || 15, want: list.want, sources: list.sources, last: list.created } });
+}
+export function dropHabitual(id){ const { saved, ...rest } = docs.get("request", id) || {}; if (saved) docs.put("request", id, rest) }
+export function setSearches(id, queries){ const r = docs.get("request", id); if (r?.saved) docs.put("request", id, { ...r, saved: { ...r.saved, want: { ...r.saved.want, queries } } }) }
+export function tuneHabitual(id){
+  const { text, saved } = docs.get("request", id), { model, langs } = prefs();
+  return tune(ask, { model, langs, request: text, queries: saved.want.queries, lists: passes(id), voteOf: v => docs.get("taste", v)?.v });
+}
+// Devuelve el id de la lista nueva. No gasta la llamada que piensa las búsquedas, y no repite vídeos de pasadas anteriores.
+export const rerun = id => busy(async (signal, tell) => {
+  const { text, saved } = docs.get("request", id), ctx = await context(saved.minutes), listId = crypto.randomUUID();
+  const sources = !ctx.fresh?.length ? "no" : saved.sources === "only" ? "only" : "mix", plan = { kind: "shorts", name: saved.name, minutes: saved.minutes, message: "", songs: [], want: saved.want, sources };
+  const l = await buildList({ ask: r => ask(r, signal), yt }, text, { ...ctx, model: CHEAP, plan, skip: passes(id).flatMap(p => p.items.map(i => i.key)) }, (kind, d) => { if (kind === "step") tell(d) }, signal)
+    .catch(e => { if (e.code === "empty") e.message = "Hoy no hay nada nuevo de esto. Prueba mañana, o afina sus búsquedas en los tres puntos."; throw e });
+  docs.put("list", listId, finished({ request: text, created: Date.now(), youtube: null }, l));
+  const now = docs.get("request", id); if (now?.saved) docs.put("request", id, { ...now, n: (now.n || 0) + 1, saved: { ...now.saved, last: Date.now() } });
+  return listId;
 });
 export const paste = text => busy(async (signal, tell) => { // canciones o enlaces, uno por línea
   const lines = parseSongs(text), found = [], missing = [];

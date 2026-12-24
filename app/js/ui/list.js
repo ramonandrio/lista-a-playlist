@@ -9,6 +9,7 @@ import { listRow, segment, sheet, thumb } from "./parts.js";
 import { itemMenu } from "./item-menu.js";
 import { openSave } from "./save.js";
 import { openShare } from "./share.js";
+import { canRepeat, toggleHabitual, toggleText } from "./habitual.js";
 
 const count = (n, type) => `${n} ${type === "songs" ? (n === 1 ? "canción" : "canciones") : (n === 1 ? "vídeo" : "vídeos")}`;
 const rowsOn = list => list.items.filter(i => i.on);
@@ -70,6 +71,7 @@ function listMenu(id, go, fail){
   if (builder.state?.id === id) return sheet("Opciones de la lista", [h("p", { class: "note" }, "Podrás cambiar el nombre o eliminarla cuando termine.")]);
   sheet("Opciones de la lista", [
     list.more && searchMoreOption(id, fail),
+    canRepeat(list) && { text: toggleText(list), detail: "Para repetir esta búsqueda con un toque", onclick: () => toggleHabitual(docs.get("list", id)) },
     { text: "Modo coche", onclick: () => drive(id, go) },
     { text: "Guardar en YouTube", onclick: () => openSave(id) },
     { text: "Compartir con un enlace", onclick: () => openShare(id) },
@@ -142,10 +144,14 @@ function rows(list, id){
   })));
 }
 
-function searched(want){
+function searched(list){
+  const { want } = list;
   if (!want?.queries?.length) return null;
   const days = want.days === 1 ? ", último día" : want.days ? `, últimos ${want.days} días` : "";
-  return h("p", { class: "note" }, "Buscado: " + want.queries.map(q => `«${q}»`).join(", ") + days);
+  return [
+    h("p", { class: "note" }, "Buscado: " + want.queries.map(q => `«${q}»`).join(", ") + days),
+    canRepeat(list) && h("p", { class: "aside" }, h("button", { class: "link", type: "button", "data-key": "habitual", onclick: () => toggleHabitual(list) }, toggleText(list))),
+  ];
 }
 
 function setAsideRow(row, id){
@@ -185,7 +191,7 @@ export default function listScreen({ params: [id], go }){
       arriving(id),
       warnings(list, problem),
       rows(list, id),
-      searched(list.want),
+      searched(list),
       setAside(list, id, asideOpen, flip));
   }
 

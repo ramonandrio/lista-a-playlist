@@ -6,7 +6,8 @@ import { langText, tasteText } from "./taste.js";
 import { AIError } from "./reply.js";
 
 const strings = (x, n) => [...new Set((Array.isArray(x) ? x : []).map(t => String(t).trim().slice(0, 100)).filter(Boolean))].slice(0, n);
-/* ctx: {taste: [], note, langs, model, minutes (del dial, 0 = sin límite), now, fresh}
+/* ctx: {taste: [], note, langs, model, minutes (del dial, 0 = sin límite), now, fresh, plan, skip}
+   plan (habituales): lo que devolvió makePlan otra vez; así no se gasta en pensarlo. skip: vídeos que ya salieron.
    fresh (etapa 2): vídeos nuevos de los canales que sigue; sin él, todo funciona como en la etapa 1. */
 export async function makePlan(ask, text, ctx){
   const dial = ctx.minutes ? `\n\nDuration chosen on the page: ${ctx.minutes} minutes. If the request itself gives another duration, use that one.` : "";
@@ -42,8 +43,8 @@ const item = (q, options, sel = 0, on = true) => ({ q, options, sel, on });
    Devuelve {name, kind, items, dropped, want, more, minutes, warn}. signal permite parar. */
 export async function buildList({ ask, yt }, request, ctx, on = () => {}, signal){
   const check = () => { if (signal?.aborted) throw new DOMException("Parado", "AbortError") };
-  on("step", "Pensando la lista…");
-  const plan = await makePlan(ask, request, ctx), goal = plan.minutes * 60; check();
+  if (!ctx.plan) on("step", "Pensando la lista…");
+  const plan = ctx.plan || await makePlan(ask, request, ctx), goal = plan.minutes * 60; check();
   if (plan.kind === "none") throw new AIError("none", plan.message || "Solo puedo preparar listas de canciones o de shorts.");
   if (plan.kind === "songs"){
     const items = [], used = new Set(); let total = 0;
@@ -57,7 +58,7 @@ export async function buildList({ ask, yt }, request, ctx, on = () => {}, signal
     if (!items.length) throw new AIError("empty", "No he encontrado esas canciones en YouTube. Prueba a pedirlo de otra forma.");
     return { name: plan.name, kind: "songs", items, dropped: [], want: null, more: null, minutes: plan.minutes, warn: "" };
   }
-  const seen = new Set(ctx.taste.filter(x => x.short).map(x => x.id)); // no se repite lo que ya ha visto, saltado o valorado
+  const seen = new Set([...ctx.taste.filter(x => x.short).map(x => x.id), ...(ctx.skip || [])]); // no se repite lo que ya ha visto, saltado o valorado
   let more = null, keep = [], dropped = [], warn = "", total = 0;
   for (let n = 0; n < 4 && (n === 0 || (more && (goal ? total < goal * .95 : !keep.length))); n++){ // como mucho 3 búsquedas extra
     check(); on("step", n ? "Buscando algunos más…" : "Buscando vídeos…");
@@ -73,5 +74,5 @@ export async function buildList({ ask, yt }, request, ctx, on = () => {}, signal
   }
   if (goal){ let t = 0; const cut = []; for (const o of keep){ if (!fits(t, o.sec, goal)) break; t += o.sec; cut.push(o) } if (keep.length) keep = cut.length ? cut : keep.slice(0, 1) }
   if (!keep.length) throw new AIError("empty", "No he encontrado vídeos nuevos de eso. Prueba con otras palabras.");
-  return { name: plan.name, kind: "shorts", items: keep.map(o => item(o.title, [o])), dropped: dropped.map(o => item(o.title, [o], 0, false)), want: plan.want, more, minutes: plan.minutes, warn };
+  return { name: plan.name, kind: "shorts", items: keep.map(o => item(o.title, [o])), dropped: dropped.map(o => item(o.title, [o], 0, false)), want: plan.want, sources: plan.sources, more, minutes: plan.minutes, warn };
 }
