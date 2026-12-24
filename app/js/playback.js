@@ -3,6 +3,7 @@
 import { docs, prefs, setPrefs } from "./session.js";
 import { voice } from "./api.js";
 import { merged } from "./core/taste.js";
+import { restored, shuffled } from "./core/order.js";
 import { createAudioPlayer } from "./audio-player.js";
 import { createVideoPlayer } from "./video-player.js";
 
@@ -54,10 +55,12 @@ const player = () => now?.mode === "video" ? video : audio;
    sin key: sigue por donde iba; si había terminado o es nueva, desde el principio
    quiet: true solo cuando empieza sin que la persona lo haya pedido (al terminar de crear una lista) */
 export function start(type, id, { key, mode, restart, quiet = false } = {}){
-  const data = docs.get(type, id); if (!data) return;
-  const last = restart ? null : docs.get("play", id), rows = type === "list" ? data.items.filter(i => i.on) : [], kind = kindOf(data);
+  let data = docs.get(type, id); if (!data) return;
+  const last = restart ? null : docs.get("play", id), halfway = !last?.done && data.items?.some(i => i.on && i.key === last?.key);
+  if (data.order && !key && !halfway){ setShuffle(id, true); data = docs.get(type, id) } // en aleatorio, cada vez que empieza lo hace en otro orden
+  const rows = type === "list" ? data.items.filter(i => i.on) : [], kind = kindOf(data);
   const how = type === "program" ? "audio" : kind === "songs" ? "video" : mode || prefs().mode;
-  const k = type === "program" ? id : key || (!last?.done && rows.find(i => i.key === last?.key)?.key) || rows[0]?.key; if (!k) return;
+  const k = type === "program" ? id : key || (halfway ? last.key : rows[0]?.key); if (!k) return;
   if (now && now.mode !== how) player().close(); else if (how === "video") audio.unprime(); // el silencio de prime() ya no hace falta
   if (type === "list" && kind === "shorts" && how !== prefs().mode) setPrefs({ mode: how });
   saved = 0; now = { type, id, mode: how, kind, key: k, quiet, playing: true, waiting: true, note: "", info: null, at: 0, length: 0 };
@@ -82,6 +85,13 @@ export function vote(listId, key, v){
   change({}); // para que se actualicen los botones del reproductor
 }
 export function setOn(listId, key, yes){ const list = docs.get("list", listId); if (list) docs.put("list", listId, { ...list, items: list.items.map(i => i.key === key ? { ...i, on: yes } : i) }) }
+// Orden aleatorio: mezcla la lista o la devuelve a su orden. Si está sonando, lo que suena sigue y pasa a ser lo primero.
+export function setShuffle(id, yes){
+  const list = docs.get("list", id); if (!list) return;
+  const { order, ...rest } = list, mine = now?.id === id && !now.ended ? now.key : null;
+  docs.put("list", id, yes ? { ...rest, items: shuffled(list.items, mine), order: order || list.items.map(i => i.key) } : { ...rest, items: restored(list.items, order) });
+  if (mine && now.mode === "audio") audio.prepare(); // los que van ahora detrás pueden ser otros
+}
 export const playback = {
   get now(){ return now },
   current(){ const i = items().find(x => x.key === now?.key); return i ? chosen(i) : null },

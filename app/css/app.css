@@ -15,7 +15,8 @@ body.with-mini .toast{bottom:calc(var(--tabs) + 76px + env(safe-area-inset-botto
 .progress.on .times{visibility:hidden}
 /* En pantallas de 320, junto al vídeo no caben los tres botones en fila: «Cerrar» baja a la siguiente en vez de salirse. */
 @media(max-width:355px){.player.small .keys{flex-wrap:wrap;justify-content:flex-start}}
-.tools .vote[aria-pressed=true]{text-decoration:underline 3px var(--accent);text-underline-offset:8px} /* programa: el voto puesto no se distingue solo por el tono */
+.tools .vote[aria-pressed=true],.play-row .tool[aria-pressed=true]{text-decoration:underline 3px var(--accent);text-underline-offset:8px} /* el voto de un programa y «Aleatorio»: puestos, no se distinguen solo por el tono */
+.play-row{display:flex;align-items:center;gap:14px}.play-row .sun{flex:1;width:auto;text-align:start}.play-row .tool{flex:none;margin-right:-8px;font-size:15px}.tool:disabled{opacity:.4;cursor:default}
 /* La hoja se abre en el sitio que deja libre el vídeo, y sin oscurecer la pantalla: nada puede taparlo (normas de YouTube). --free: alto de los botones, lo pone players.js. */
 body.with-video .sheet{bottom:calc(var(--tabs) + 200px + env(safe-area-inset-bottom));max-height:calc(100dvh - var(--tabs) - 240px);border-top:1px solid var(--line)}
 body.with-video .sheet::backdrop{background:none}

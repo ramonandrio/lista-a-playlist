@@ -81,6 +81,7 @@ export function createAudioPlayer({ audio, queue, settings, on }){
     toggle(){ if (!live) hold(!held); else audio.paused ? audio.play().catch(() => on("blocked", {})) : audio.pause() },
     pause(){ if (live) audio.pause(); else hold(true) },
     retry(){ if (key){ fails = 0; play(key) } },
+    prepare(){ const me = turn; if (live) ahead(() => turn === me) }, // ha cambiado el orden: tener listos los dos siguientes
     refresh(){ if (live) audio.defaultPlaybackRate = audio.playbackRate = settings().rate },
     close(){ clearTimeout(timer); turn = null; key = null; jobs.clear(); audio.pause(); audio.loop = false; free(); audio.removeAttribute("src"); audio.load(); if (navigator.mediaSession) navigator.mediaSession.metadata = null },
     get key(){ return key },

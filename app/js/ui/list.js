@@ -1,7 +1,7 @@
 // Una lista (#/lista/<id>): un botón grande y las filas. Lo demás está en los menús o al final.
 import { docs, prefs, setPrefs } from "../session.js";
 import { builder, freshen, more, stop } from "../builder.js";
-import { chosen, close, playback, setOn, start, toggle, voteOf } from "../playback.js";
+import { chosen, close, playback, setOn, setShuffle, start, toggle, voteOf } from "../playback.js";
 import { api } from "../api.js";
 import { longTime } from "../core/text.js";
 import { h, icon, iconButton, say, swap } from "./dom.js";
@@ -119,6 +119,18 @@ function mainButton(list, id){
     h("span", { class: playing ? "play on" : "play" }, icon(playing ? "pause" : "play")), text);
 }
 
+// Un toque mezcla la lista a la vista y la pone a sonar; otro la devuelve a su orden sin parar lo que suena.
+function shuffleButton(list, id){
+  if (rowsOn(list).length < 3) return null;
+  const press = () => {
+    const yes = !docs.get("list", id).order, sounding = playback.now?.id === id && !playback.now.ended;
+    setShuffle(id, yes);
+    if (yes && !sounding) start("list", id, { key: rowsOn(docs.get("list", id))[0].key });
+  };
+  // Mientras siguen llegando canciones, el creador vuelve a guardar la lista y el orden no duraría.
+  return h("button", { class: "tool", type: "button", "data-key": "shuffle", "aria-pressed": !!list.order, disabled: builder.state?.id === id, onclick: press }, "Aleatorio");
+}
+
 function arriving(id){
   if (builder.state?.id !== id) return null;
   return h("div", { class: "note arriving" },
@@ -188,7 +200,7 @@ export default function listScreen({ params: [id], go }){
     if (builder.state?.id === id) problem = "";
     swap(box,
       header(list, id, go, fail),
-      h("div", { class: "lead" }, summary(list), modeSelector(list, id), mainButton(list, id)),
+      h("div", { class: "lead" }, summary(list), modeSelector(list, id), h("div", { class: "play-row" }, mainButton(list, id), shuffleButton(list, id))),
       arriving(id),
       warnings(list, problem),
       rows(list, id),
