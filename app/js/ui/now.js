@@ -6,6 +6,7 @@ import { sleep } from "../sleep.js";
 import { h, iconButton, swap } from "./dom.js";
 import { progress } from "./scale.js";
 import { follow, isFollowed, unfollow } from "./item-menu.js";
+import { rows } from "./list.js";
 import { controls, hasFailed, moreTool, position, rateTool, tool } from "./players.js";
 import { sleepTool } from "./sleep-sheet.js";
 
@@ -34,9 +35,9 @@ function author(version, redraw){
 export default function sounding({ go }){
   // Cada zona se redibuja por separado: la barra de avance no puede salir de la página mientras se arrastra.
   const header = h("div", { class: "top" }), info = h("div", { class: "now-info" }), track = h("div"), failure = h("div", { class: "lead" }),
-    buttons = h("div", { class: "controls" }), tools = h("div", { class: "tools" }), script = h("div", { class: "script" });
+    buttons = h("div", { class: "controls" }), tools = h("div", { class: "tools" }), script = h("div", { class: "script" }), queue = h("div", { class: "queue" });
   const empty = h("div", { class: "empty" }, h("h1", {}, "No suena ningún resumen"));
-  const box = h("div", {}, empty, header, info, track, failure, buttons, tools, script);
+  const box = h("div", {}, empty, header, info, track, failure, buttons, tools, script, queue);
   let bar = null, barKey = "";
 
   const back = id => history.length > 1 ? history.back() : go("lista/" + id);
@@ -68,12 +69,18 @@ export default function sounding({ go }){
     const text = n.info?.script;
     swap(script, text && [h("p", {}, text), h("p", { class: "soft" }, "Resumen hecho con IA. Puede tener errores.")]);
   }
+  // La lista, para volver a uno anterior o saltar a otro. Al elegirlo se sube, para ver qué suena y leerlo.
+  function drawQueue(n){
+    const open = key => { start("list", n.id, { key, mode: "audio" }); scrollTo(0, 0) };
+    swap(queue, h("h2", {}, "La lista"), rows(docs.get("list", n.id), n.id, open));
+  }
 
   function draw(){
     const n = playback.now, here = n?.mode === "audio" && n.type === "list" && !!playback.current();
     empty.hidden = here;
-    for (const part of [header, info, track, failure, buttons, tools, script]) part.hidden = !here;
+    for (const part of [header, info, track, failure, buttons, tools, script, queue]) part.hidden = !here;
     if (!here) return;
+    const top = queue.getBoundingClientRect().top;
     const failed = hasFailed(n);
     track.hidden = failed;
     failure.hidden = !failed;
@@ -85,6 +92,9 @@ export default function sounding({ go }){
     swap(buttons, controls(n));
     swap(tools, rateTool(n.kind), tool("Ver el vídeo", () => watchVideo(n)), moreTool(n), sleepTool());
     drawScript(n);
+    drawQueue(n);
+    // Al pasar al siguiente, el texto cambia de largo: si se está mirando la lista, que no se mueva bajo el dedo.
+    if (top < innerHeight / 2) scrollBy(0, queue.getBoundingClientRect().top - top);
   }
 
   draw();

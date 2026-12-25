@@ -146,13 +146,14 @@ function warnings(list, problem){
   ];
 }
 
-function rows(list, id){
+// Las filas de una lista. También salen debajo del resumen ampliado (now.js).
+export function rows(list, id, open = key => start("list", id, { key })){
   const nowKey = playback.now?.id === id ? playback.now.key : null;
   return h("ul", { class: "rows" }, rowsOn(list).map(row => listRow(row, {
     now: row.key === nowKey,
     vote: voteOf(chosen(row)),
     follows: !!docs.get("source", chosen(row).channelId),
-    onOpen: () => start("list", id, { key: row.key }),
+    onOpen: () => open(row.key),
     onMore: () => itemMenu(id, row.key),
   })));
 }
