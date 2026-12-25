@@ -16,7 +16,7 @@ export function db(env){
 
 /* Documentos. Gana siempre el cambio más reciente (at, en milisegundos). seq crece con cada cambio guardado:
    cada dispositivo pide «lo que haya cambiado desde mi último seq». */
-export const KINDS = ["list", "play", "taste", "pref", "request", "source", "program", "schedule"]; // play: por dónde vas en cada lista o programa
+export const KINDS = ["list", "play", "taste", "pref", "request", "source", "program", "schedule", "cost"]; // play: por dónde vas en cada lista o programa
 const UPSERT = `INSERT INTO docs(kind, id, at, gone, json, seq) VALUES(?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM docs))
   ON CONFLICT(kind, id) DO UPDATE SET at = excluded.at, gone = excluded.gone, json = excluded.json, seq = excluded.seq WHERE excluded.at > docs.at`;
 const row = d => ({ kind: d.kind, id: d.id, at: d.at, gone: !!d.gone, data: d.json ? JSON.parse(d.json) : null });

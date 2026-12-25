@@ -15,11 +15,23 @@ export async function isAllowed(request, env){
   return !!m && !!env.ACCESS_CODE && same(m[1], await accessToken(env.ACCESS_CODE));
 }
 export async function login(request, env){
-  const { code } = await request.json().catch(() => ({}));
+  const { code, pair } = await request.json().catch(() => ({}));
+  if (pair !== undefined){ // enlace o QR de «Usar en otro dispositivo»: vale una vez
+    const key = "par/" + pair, good = /^[0-9a-f]{32}$/.test(String(pair)) && env.ACCESS_CODE && await env.AUDIO.get(key);
+    if (!good) return Response.json({ error: "bad_link" }, { status: 401 });
+    await env.AUDIO.delete(key);
+    return Response.json({ ok: true }, { headers: { "Set-Cookie": cookie(request, await accessToken(env.ACCESS_CODE), 400 * 86400) } });
+  }
   if (!env.ACCESS_CODE || env.ACCESS_CODE.length < 20) return Response.json({ error: "no_code_set" }, { status: 500 });
   const token = await accessToken(String(code || "").trim());
   if (!same(token, await accessToken(env.ACCESS_CODE))) return Response.json({ error: "bad_code" }, { status: 401 });
   return Response.json({ ok: true }, { headers: { "Set-Cookie": cookie(request, token, 400 * 86400) } });
+}
+// Un enlace para entrar en otro dispositivo sin teclear el código. Caduca a los diez minutos.
+export async function pairing(env){
+  const token = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, "0")).join("");
+  await env.AUDIO.put("par/" + token, "1", { expirationTtl: 600 });
+  return { token };
 }
 export const logout = request => Response.json({ ok: true }, { headers: { "Set-Cookie": cookie(request, "", 0) } });
 // Safari no acepta «Secure» en http://localhost, así que solo se pone con https.

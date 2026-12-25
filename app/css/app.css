@@ -53,3 +53,6 @@ body.with-mini .pick-bar{bottom:calc(var(--tabs) + 64px + env(safe-area-inset-bo
 body:has(>#tabs[hidden]){--tabs:0px} /* sin menú (modo coche), el vídeo baja hasta el borde */
 .queue{padding-top:32px}.queue>h2{margin:0 var(--m);padding-bottom:8px;border-bottom:1px solid var(--line)} /* resumen ampliado: la lista, debajo del texto */
 .author{display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:15px;color:var(--soft)}.author .link{flex:none;min-width:var(--tap);color:var(--text);text-align:end} /* resumen ampliado: el canal y «Seguir» */
+.qr{width:min(100%,260px);margin:0 auto}.qr svg{display:block;width:100%;height:auto} /* siempre negro sobre blanco, también en modo oscuro: si no, las cámaras no lo leen */
+.lead>.fine{margin-top:-10px;font-size:14px} /* el precio de los resúmenes, pegado a su selector */
+.welcome{padding-bottom:24px}.welcome .section .stack{padding-top:14px}.ask-title{font-size:20px;font-weight:500;letter-spacing:-.01em}.welcome .hero{padding-top:28px} /* la primera vez */

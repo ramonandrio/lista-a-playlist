@@ -3,6 +3,7 @@ import { docs } from "../session.js";
 import { dropHabitual, habitualId, habitualOf, keepHabitual, setSearches, tuneHabitual } from "../builder.js";
 import { cleanSearches } from "../core/tune.js";
 import { ago, longTime } from "../core/text.js";
+import { price } from "../cost.js";
 import { h, iconButton, say } from "./dom.js";
 import { sheet } from "./parts.js";
 
@@ -66,7 +67,7 @@ async function improve(id){
 function menu(id){
   const { saved } = docs.get("request", id);
   sheet(saved.name, [
-    { text: "Afinar con lo que has escuchado", detail: "Tu modelo mira qué ha funcionado y propone búsquedas mejores", onclick: () => improve(id) },
+    { text: "Afinar con lo que has escuchado", detail: "Tu modelo mira qué ha funcionado y propone búsquedas mejores. Cuesta unos céntimos", onclick: () => improve(id) },
     { text: "Cambiar las búsquedas", detail: quoted(saved.want.queries), onclick: () => editSearches(id) },
     { text: "Quitar de Habituales", onclick: () => drop(id) },
   ]);
@@ -77,7 +78,7 @@ function row({ id, data: { saved } }, launch){
   const last = ago(new Date(saved.last).toISOString());
   return h("li", {},
     h("button", { type: "button", class: "open", "data-key": "habitual-" + id, "aria-label": "Repetir: " + saved.name, onclick: () => launch(id) },
-      h("div", {}, h("div", { class: "name clamp1" }, saved.name), h("div", { class: "meta" }, `${longTime(saved.minutes * 60)}. Última vez, ${last}`))),
+      h("div", {}, h("div", { class: "name clamp1" }, saved.name), h("div", { class: "meta" }, `${longTime(saved.minutes * 60)}. Última vez, ${last}. Cuesta ${price("rerun")}`))),
     iconButton("more", "Opciones: " + saved.name, { "data-key": "habitual-more-" + id, onclick: () => menu(id) }));
 }
 export const habituals = () => docs.list("request").filter(r => r.data.saved);

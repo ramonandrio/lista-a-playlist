@@ -4,6 +4,7 @@ import { api } from "../api.js";
 import { build, builder, rerun, stop } from "../builder.js";
 import { playback, prime, start, toggle, unprime } from "../playback.js";
 import { longTime } from "../core/text.js";
+import { price } from "../cost.js";
 import { h, icon, say, swap } from "./dom.js";
 import { dial, STEPS } from "./scale.js";
 import { segment } from "./parts.js";
@@ -15,7 +16,10 @@ const PROGRAM_MAX = 30, POLL = 4000; // minutos como mucho por programa; cada cu
 
 // Fuera de la pantalla: lo escrito, lo elegido y el último problema sobreviven al cambiar de pantalla.
 // asking: ya se ha pedido un programa y no ha contestado; volver a Inicio no debe dejar pedir (y pagar) otro.
-let draft = "", problem = "", kind = "list", asking = false, redraw = () => {};
+let draft = "", problem = "", kind = "list", asking = false, auto = false, today = null, redraw = () => {};
+// La bienvenida deja escrita la primera petición para que Inicio la lance nada más abrirse.
+export function askFor(text){ draft = text; kind = "list"; auto = true }
+const money = n => n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
 const tell = text => { problem = text; redraw() };
 
 /* ---------- Seguir escuchando ---------- */
@@ -80,7 +84,14 @@ function morningNews(){
 const again = (text, key, onclick) => h("button", { class: "again", type: "button", "data-key": key, onclick }, text);
 
 /* ---------- Pantalla ---------- */
-export default function home({ go }){
+export default async function home({ go }){
+  if (!prefs().welcomed){ // ¿es la primera vez? Antes de decidirlo se baja lo que haya en otros dispositivos
+    await docs.sync().catch(() => {});
+    if (!prefs().welcomed){
+      if (docs.list("list").length || docs.list("request").length || docs.list("program").length) setPrefs({ welcomed: true });
+      else { go("bienvenida"); return { title: "", node: h("div") } }
+    }
+  }
   let minutes = prefs().minutes, here = true, saving = 0;
 
   // Para dictar está el micrófono del teclado del iPhone. Un botón propio necesitaría webkitSpeechRecognition, que en iOS 27 solo oye la primera vez y se queda sordo cuando ha sonado audio o vídeo.
@@ -96,7 +107,7 @@ export default function home({ go }){
   const main = h("button", { class: "btn main", type: "button", onclick: () => builder.state ? stop() : run() });
   const kinds = segment("Qué preparar", [["list", "Lista"], ["program", "Programa"]], kind, chooseKind);
   const voices = segment("Voces", [["solo", "Una voz"], ["duo", "Dos voces"]], prefs().format, format => setPrefs({ format }));
-  const cost = h("p", { class: "soft" }, "Cuesta unos 40 céntimos y tarda unos minutos");
+  const cost = h("p", { class: "soft" }); // el precio, junto al botón que lo gasta
   // Las dos líneas están siempre en la página, vacías si no hay nada que decir, para que se anuncien al cambiar.
   const bad = h("p", { class: "bad", role: "status" });
   const step = h("p", { class: "soft", role: "status" });
@@ -128,7 +139,9 @@ export default function home({ go }){
     text.disabled = slider.disabled = !!busy;
     scale.classList.toggle("on", !!busy);
     kinds.hidden = sections.hidden = notices.hidden = !!busy; // mientras busca, como en la maqueta: solo la caja, la escala y «Parar»
-    voices.hidden = cost.hidden = !!busy || !program;
+    voices.hidden = !!busy || !program;
+    cost.hidden = !!busy;
+    cost.textContent = (program ? `Cuesta ${price("program", Math.min(minutes, PROGRAM_MAX))} y tarda unos minutos` : `Cuesta ${price("list")}`) + (today > 0 ? `. Hoy llevas ${money(today)}` : "");
     paste.hidden = !!busy || program;
     step.textContent = busy?.step || "";
     if (bad.textContent !== problem){ bad.textContent = problem; if (problem) bad.scrollIntoView({ block: "nearest" }) } // que no quede debajo de lo que suena
@@ -251,6 +264,8 @@ export default function home({ go }){
   }
 
   redraw = drawTop;
+  api("/api/usage").then(u => { today = u.spending?.today ?? null; if (here) drawTop() }).catch(() => {});
+  if (auto){ auto = false; queueMicrotask(run) }
   drawTop();
   drawBelow();
   const offs = [builder.subscribe(drawTop), playback.subscribe(drawBelow)];

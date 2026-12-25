@@ -10,6 +10,7 @@ import { itemMenu, toYouTube } from "./item-menu.js";
 import { openSave } from "./save.js";
 import { openShare } from "./share.js";
 import { canRepeat, toggleHabitual, toggleText } from "./habitual.js";
+import { price } from "../cost.js";
 
 const count = (n, type) => `${n} ${type === "songs" ? (n === 1 ? "canción" : "canciones") : (n === 1 ? "vídeo" : "vídeos")}`;
 const rowsOn = list => list.items.filter(i => i.on);
@@ -201,7 +202,7 @@ export default function listScreen({ params: [id], go }){
     if (builder.state?.id === id) problem = "";
     swap(box,
       header(list, id, go, fail),
-      h("div", { class: "lead" }, summary(list), modeSelector(list, id), h("div", { class: "play-row" }, mainButton(list, id), shuffleButton(list, id))),
+      h("div", { class: "lead" }, summary(list), modeSelector(list, id), list.type === "shorts" && h("p", { class: "soft fine" }, `Cada resumen nuevo cuesta ${price("voice")}. El vídeo, nada.`), h("div", { class: "play-row" }, mainButton(list, id), shuffleButton(list, id))),
       arriving(id),
       warnings(list, problem),
       rows(list, id),

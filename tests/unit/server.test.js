@@ -52,3 +52,10 @@ test("sincronizar por la red", async () => {
   const { go } = await setup({}); assert.deepEqual(await (await go("/api/sync", { method: "POST", body: { docs: [{ kind: "pref", id: "general", at: 5, data: { note: "ñ" } }] } })).json(), { saved: 1 });
   const r = await (await go("/api/sync?since=0")).json(); assert.equal(r.docs[0].data.note, "ñ"); assert.equal(r.seq, 1); assert.equal((await go("/api/sync", { method: "POST", body: { docs: "x" } })).status, 400);
 });
+test("entrar con un enlace: vale una vez, y solo lo puede crear quien ya está dentro", async () => {
+  const { go } = await setup({}); assert.equal((await go("/api/pair", { method: "POST", anon: true })).status, 401);
+  const { token } = await (await go("/api/pair", { method: "POST" })).json(); assert.match(token, /^[0-9a-f]{32}$/);
+  const enter = pair => go("/api/login", { method: "POST", anon: true, body: { pair } }); assert.equal((await enter("0".repeat(32))).status, 401); assert.equal((await enter("../x")).status, 401);
+  const ok = await enter(token); assert.equal(ok.status, 200); const cookie = ok.headers.get("Set-Cookie").split(";")[0]; assert.equal((await go("/api/config", { anon: true, headers: { Cookie: cookie } })).status, 200);
+  assert.equal((await enter(token)).status, 401, "la segunda vez ya no vale");
+});

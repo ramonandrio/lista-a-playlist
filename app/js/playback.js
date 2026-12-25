@@ -4,6 +4,7 @@ import { docs, prefs, setPrefs } from "./session.js";
 import { voice } from "./api.js";
 import { merged } from "./core/taste.js";
 import { restored, shuffled } from "./core/order.js";
+import { spent } from "./cost.js";
 import { createAudioPlayer } from "./audio-player.js";
 import { createVideoPlayer } from "./video-player.js";
 
@@ -20,7 +21,7 @@ const change = patch => { now = patch && now ? { ...now, ...patch } : null; for 
 const items = () => now?.type === "list" ? (docs.get("list", now.id)?.items || []).filter(i => i.on || i.key === now.key) : [];
 const episodes = () => {
   if (now?.type === "program"){ const p = docs.get("program", now.id); return p ? [{ key: now.id, title: p.title, artist: "Programa hecho con IA", album: p.title, chapters: p.chapters, load: async () => ({ src: `/api/programs/${now.id}.mp3`, info: null }) }] : [] }
-  const album = docs.get("list", now?.id)?.name; return items().map(i => { const o = chosen(i); return { key: i.key, title: o.title, artist: o.channel + ", resumen en español", album, thumb: o.thumb, load: () => voice(o) } });
+  const album = docs.get("list", now?.id)?.name; return items().map(i => { const o = chosen(i); return { key: i.key, title: o.title, artist: o.channel + ", resumen en español", album, thumb: o.thumb, load: async () => { const made = await voice(o); if (!made.info.cached) spent("voice", made.info.cost); return made } } });
 };
 const settings = () => ({ rate: prefs().rate[now?.kind || "shorts"], subs: prefs().subs[now?.kind || "shorts"] });
 const remember = extra => { if (now) docs.put("play", now.id, { type: now.type, mode: now.mode, key: now.key, t: Math.floor(now.at || 0), done: false, ...extra }) };

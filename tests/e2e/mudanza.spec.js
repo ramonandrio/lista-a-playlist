@@ -18,6 +18,8 @@ async function openOld(page, newSite, taste){
 // La forma real de la web antigua: del más antiguo al más nuevo, con títulos sin cortar.
 const old = n => ({ id: String(n).padStart(11, "0"), t: `Vídeo número ${n} ` + "ñ".repeat(100) + "🎵".repeat(20), c: "Canal de música", short: n % 2 === 0, v: n % 2 ? 2 : -1 });
 
+test.use({ welcomed: false }); // parten de alguien sin preferencias guardadas
+
 test("lleva los 200 últimos gustos y la web nueva los entiende (1.14)", async ({ page, baseURL }) => {
   await openOld(page, baseURL, { note: "Nada de bebés con IA", langs: ["es", "it"], items: Array.from({ length: 205 }, (_, n) => old(n)) });
   expect(await tiny(page)).toEqual([]);

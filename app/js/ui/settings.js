@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { docs, prefs, signOut } from "../session.js";
 import { h, icon, say, swap } from "./dom.js";
 import { sheet } from "./parts.js";
+import { qr } from "../core/qr.js";
 
 const WARN_AT = .8; // parte del límite a partir de la cual se avisa
 const DAYS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
@@ -57,14 +58,26 @@ function askSignOut(){
   sheet("¿Salir de este dispositivo?", [{ text: "Salir", detail: "Lo guardado aquí se borra. Para volver a entrar hace falta el código.", danger: true, onclick: leaveDevice }]);
 }
 
-async function copyAddress(button){
-  const label = button.querySelector(".grow");
-  try { await navigator.clipboard.writeText(location.origin); label.textContent = "Copiado" }
-  catch { label.textContent = "No se ha podido copiar. Selecciona la dirección y cópiala" }
-}
-function askOtherDevice(){
-  const copy = h("button", { type: "button", class: "item", onclick: e => copyAddress(e.currentTarget) }, h("span", { class: "grow" }, "Copiar"));
-  sheet("Usar en otro dispositivo", [h("p", { class: "soft" }, location.origin), copy, h("p", { class: "soft" }, "Entra con el mismo código de acceso.")]);
+// Un QR y un enlace de un solo uso: el otro dispositivo entra sin teclear el código.
+const qrImage = cells => {
+  const n = cells.length + 8, path = cells.flatMap((row, y) => row.map((on, x) => on ? `M${x + 4} ${y + 4}h1v1h-1z` : "")).join("");
+  const box = h("div", { class: "qr", role: "img", "aria-label": "Código QR para entrar" });
+  box.innerHTML = `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><rect width="${n}" height="${n}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`; // solo números: no hay texto de nadie
+  return box;
+};
+async function askOtherDevice(){
+  const box = h("div", { class: "stack" }, h("p", { class: "soft", role: "status" }, "Preparando el código…"));
+  sheet("Usar en otro dispositivo", [box]);
+  try {
+    const { token } = await api("/api/pair", { method: "POST" }), link = `${location.origin}/#/entrar/${token}`;
+    const copy = h("button", { type: "button", class: "btn", "data-link": link, onclick: async () => {
+      try { await navigator.clipboard.writeText(link); copy.textContent = "Enlace copiado" } catch { copy.textContent = "No se ha podido copiar" }
+    } }, "Copiar el enlace");
+    box.replaceChildren(
+      h("p", {}, "Apunta con la cámara del otro dispositivo. Entra sin escribir el código."),
+      qrImage(qr(link)), copy,
+      h("p", { class: "soft" }, "Vale una vez y caduca en diez minutos. Quien lo tenga entra en tu emisora: no lo compartas en público."));
+  } catch (e){ box.replaceChildren(h("p", { class: "bad", role: "status" }, e.message), h("p", { class: "soft" }, `También puedes abrir ${location.origin} y escribir tu código.`)) }
 }
 
 export default function settings({ go }){
@@ -79,7 +92,7 @@ export default function settings({ go }){
       opener("Fuentes", sourcesText(), () => go("fuentes")),
       opener("Informativo de la mañana", morningText(), () => go("informativo")),
     ]),
-    section("Uso", [info("Búsquedas de hoy", searchesText(usage)), info("Gasto del mes", spendingText(usage), nearLimit(usage) && TWO_CAPS)]),
+    section("Uso", [info("Búsquedas de hoy", searchesText(usage)), info("Gasto de hoy", usage === undefined ? "Cargando…" : usage?.spending?.today != null ? money(usage.spending.today, 2) : "No disponible ahora"), info("Gasto del mes", spendingText(usage), nearLimit(usage) && TWO_CAPS)]),
     section("Cuenta", [
       opener("Modelo", modelLabel(), () => go("modelo")),
       opener("Usar en otro dispositivo", "", askOtherDevice),

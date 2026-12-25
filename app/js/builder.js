@@ -6,11 +6,14 @@ import { details, findSong, searchShorts } from "./core/youtube.js";
 import { parseSongs, plain } from "./core/text.js";
 import { songNames } from "./core/names.js";
 import { tune } from "./core/tune.js";
+import { spent } from "./cost.js";
 
 let ctl = null, state = null; const listeners = new Set(); // state: null o {step, id}. id: la lista que está creciendo; null mientras no exista
 const set = s => { state = s; for (const f of listeners) f(s) };
 export const builder = { get state(){ return state }, subscribe(f){ listeners.add(f); return () => listeners.delete(f) } };
 export const stop = () => ctl?.abort();
+// Pregunta al modelo y va sumando lo que cuesta, para poder decir el precio de verdad.
+const metered = signal => { const m = { total: 0, ask: async r => { const reply = await ask(r, signal); m.total += reply.cost; return reply } }; return m };
 export async function context(minutes){
   const p = prefs(), ctx = { taste: docs.list("taste").map(d => ({ id: d.id, ...d.data })), note: p.note, langs: p.langs, model: p.model, minutes, now: Date.now() };
   if (docs.list("source").some(s => s.data.on !== false)) ctx.fresh = (await api("/api/fresh?days=14").catch(() => null))?.options; // etapa 2: lo nuevo de sus canales, sin gastar búsquedas
@@ -30,13 +33,13 @@ const finished = (base, l) => ({ ...base, name: l.name, type: l.kind, minutes: l
 /* Devuelve el id de la lista. onFirst(id): en las listas de canciones se llama en cuanto hay una que ya puede sonar.
    Errores: AbortError si se ha parado; AIError o ApiError con un message listo para enseñar. */
 export const build = (text, minutes, { onFirst = () => {} } = {}) => busy(async (signal, tell) => {
-  const id = crypto.randomUUID(), rows = [], base = { name: text.slice(0, 80), type: "songs", request: text, minutes, created: Date.now(), want: null, more: null, youtube: null };
-  const l = await buildList({ ask: r => ask(r, signal), yt }, text, await context(minutes), (kind, d) => {
+  const paid = metered(signal), id = crypto.randomUUID(), rows = [], base = { name: text.slice(0, 80), type: "songs", request: text, minutes, created: Date.now(), want: null, more: null, youtube: null };
+  const l = await buildList({ ask: paid.ask, yt }, text, await context(minutes), (kind, d) => {
     if (kind === "step") return tell(d);
     rows.push(row(d)); if (rows.length === 1 || rows.length % 4 === 0) docs.put("list", id, { ...base, items: [...rows] }); if (rows.length === 1){ tell(state.step, id); onFirst(id) }
   }, signal).catch(e => { if (rows.length && e.name === "AbortError") return null; throw e }); // si se para a mitad, se guarda lo que haya
   docs.put("list", id, l ? finished(base, l) : { ...base, items: unique(rows) });
-  rememberRequest(text, minutes); return id;
+  spent("list", paid.total); rememberRequest(text, minutes); return id;
 });
 /* ---------- Habituales: repetir una lista con las búsquedas que ya funcionaron ---------- */
 const CHEAP = "anthropic/claude-haiku-5.5"; // al repetir solo hay que quitar lo que no pega: basta el modelo más barato
@@ -54,10 +57,11 @@ export function tuneHabitual(id){
 }
 // Devuelve el id de la lista nueva. No gasta la llamada que piensa las búsquedas, y no repite vídeos de pasadas anteriores.
 export const rerun = id => busy(async (signal, tell) => {
-  const { text, saved } = docs.get("request", id), ctx = await context(saved.minutes), listId = crypto.randomUUID();
+  const { text, saved } = docs.get("request", id), ctx = await context(saved.minutes), listId = crypto.randomUUID(), paid = metered(signal);
   const sources = !ctx.fresh?.length ? "no" : saved.sources === "only" ? "only" : "mix", plan = { kind: "shorts", name: saved.name, minutes: saved.minutes, message: "", songs: [], want: saved.want, sources };
-  const l = await buildList({ ask: r => ask(r, signal), yt }, text, { ...ctx, model: CHEAP, plan, skip: passes(id).flatMap(p => p.items.map(i => i.key)) }, (kind, d) => { if (kind === "step") tell(d) }, signal)
+  const l = await buildList({ ask: paid.ask, yt }, text, { ...ctx, model: CHEAP, plan, skip: passes(id).flatMap(p => p.items.map(i => i.key)) }, (kind, d) => { if (kind === "step") tell(d) }, signal)
     .catch(e => { if (e.code === "empty") e.message = "Hoy no hay nada nuevo de esto. Prueba mañana, o afina sus búsquedas en los tres puntos."; throw e });
+  spent("rerun", paid.total);
   docs.put("list", listId, finished({ request: text, created: Date.now(), youtube: null }, l));
   const now = docs.get("request", id); if (now?.saved) docs.put("request", id, { ...now, n: (now.n || 0) + 1, saved: { ...now.saved, last: Date.now() } });
   return listId;

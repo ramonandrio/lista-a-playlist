@@ -5,7 +5,8 @@ const PIXEL = Buffer.from("R0lGODlhAQABAIAAAP///wAAACH5BAAAAAAALAAAAAABAAEAAAICR
 export { expect };
 // Cada prueba empieza con acceso y con la biblioteca vacía. Nada sale a internet: lo que no esté previsto hace fallar la prueba.
 export const test = base.extend({
-  page: async ({ page, context, baseURL }, use) => {
+  welcomed: [true, { option: true }], // false: como alguien sin preferencias guardadas, que vería la bienvenida. Se elige con test.use({ welcomed: false })
+  page: async ({ page, context, baseURL, welcomed }, use) => {
     const errors = [], blocked = [];
     page.on("pageerror", e => errors.push(e.message)); page.on("console", m => m.type() === "error" && !/Failed to load resource/.test(m.text()) && errors.push(m.text()));
     await context.route(u => !u.href.startsWith(baseURL) && u.protocol.startsWith("http"), r => {
@@ -18,8 +19,9 @@ export const test = base.extend({
     await context.route(baseURL + "/__banco", r => r.fulfill({ path: "tests/fakes/banco.html", contentType: "text/html" })); // página de pruebas: no se publica
     const api = context.request; expect((await api.post("/api/login", { data: { code: CODE } })).ok()).toBeTruthy();
     // Borra lo que dejara la prueba anterior. Llega por páginas, y como mucho se envían 100 de una vez.
-    const old = []; for (let since = 0, more = true; more;){ const r = await (await api.get("/api/sync?since=" + since)).json(); old.push(...r.docs.filter(d => !d.gone)); since = r.seq; more = r.more }
+    const old = []; let top = 0; /* top: la hora de la preferencia más reciente, borrada o no, para poder escribir encima */ for (let since = 0, more = true; more;){ const r = await (await api.get("/api/sync?since=" + since)).json(); old.push(...r.docs.filter(d => !d.gone)); top = Math.max(top, ...r.docs.filter(d => d.kind === "pref").map(d => d.at)); since = r.seq; more = r.more }
     while (old.length) await api.post("/api/sync", { data: { docs: old.splice(0, 100).map(d => ({ kind: d.kind, id: d.id, at: Math.max(Date.now(), d.at + 1), gone: true })) } });
+    if (welcomed) await api.post("/api/sync", { data: { docs: [{ kind: "pref", id: "general", at: Math.max(Date.now(), top + 1), data: { welcomed: true } }] } }); // no es su primera vez: sin esto saldría la bienvenida
     await context.addInitScript(() => { try { localStorage.setItem("dentro", "1") } catch {} }); // ya ha entrado antes
     await use(page);
     expect(errors, "errores en la consola").toEqual([]); expect(blocked, "peticiones no previstas a internet").toEqual([]);

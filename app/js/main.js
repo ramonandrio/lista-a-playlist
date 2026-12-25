@@ -1,5 +1,5 @@
 // Arranque, acceso y navegación.
-import { whenLocked } from "./api.js";
+import { api, whenLocked } from "./api.js";
 import { h, swap } from "./ui/dom.js";
 import login from "./ui/login.js";
 /* Dirección → pantalla. Cada pantalla es un archivo de js/ui/ que exporta por defecto una función:
@@ -20,11 +20,12 @@ const routes = [
   [/^fuentes$/, () => import("./ui/sources.js")], // etapa 2
   [/^suscripciones$/, () => import("./ui/subscriptions.js")], // etapa 2
   [/^programa\/([\w-]+)$/, () => import("./ui/program.js")], // etapa 2
+  [/^bienvenida$/, () => import("./ui/welcome.js")], // la primera vez
   [/^informativo$/, () => import("./ui/morning.js")], // etapa 3
 ];
 const view = document.getElementById("view"), tabs = document.getElementById("tabs"), scrolls = new Map();
 const TABS = [["", "Inicio"], ["biblioteca", "Biblioteca"], ["ajustes", "Ajustes"]];
-let current = null, path = null, session = null, turn = 0;
+let current = null, path = null, session = null, turn = 0, linkProblem = "";
 export const go = to => { location.hash = "#/" + to };
 const missing = () => ({ title: "En construcción", node: h("div", { class: "empty" }, h("h1", {}, "En construcción"), h("p", { class: "soft" }, "Esta pantalla todavía no existe.")) });
 
@@ -45,9 +46,16 @@ function show(screen){
 async function open(){
   const mine = ++turn; // si mientras carga se abre otra pantalla, o caduca el acceso, esta ya no se enseña
   if (path !== null) scrolls.set(path, scrollY);
+  const link = /^#\/entrar\/([0-9a-f]{32})$/.exec(location.hash);
+  if (link){ // viene de un QR o de un enlace de «Usar en otro dispositivo»
+    history.replaceState(null, "", "#/"); // el enlace vale una vez: que no se quede en la dirección
+    try { await api("/api/login", { method: "POST", body: { pair: link[1] } }); mark(true) }
+    catch { if (!inside()) linkProblem = "Ese enlace ya se ha usado o ha caducado. Pide otro, o escribe el código." }
+    if (mine !== turn) return;
+  }
   const to = location.hash.replace(/^#\/?/, ""), [pattern, load, isOpen] = routes.find(([r]) => r.test(to)) || routes[0]; path = to;
   current?.leave?.(); current = null;
-  if (!isOpen && !inside()) return show(login(() => { mark(true); open(); session?.then(docs => docs.sync()).catch(() => {}) })); // al volver a entrar, baja los datos sin esperar
+  if (!isOpen && !inside()) return show(login(linkProblem, () => { linkProblem = ""; mark(true); open(); session?.then(docs => docs.sync()).catch(() => {}) })); // al volver a entrar, baja los datos sin esperar
   if (!isOpen) await start();
   const module = await load().catch(e => { console.warn(e.message); return { default: missing } }); if (mine !== turn) return;
   const screen = await module.default({ params: pattern.exec(to)?.slice(1) || [], go }); if (mine !== turn) return screen.leave?.();

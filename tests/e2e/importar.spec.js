@@ -15,6 +15,8 @@ const saved = async page => {
 const add = page => page.getByRole("button", { name: "Añadir", exact: true });
 const tastesTitle = page => page.getByRole("heading", { name: "Tus gustos" });
 
+test.use({ welcomed: false }); // parten de alguien sin preferencias guardadas
+
 test("añade los que faltan sin pisar lo que había, junta las preferencias y limpia la dirección (1.14)", async ({ page }) => {
   await seed(page, [["taste", id("a"), { t: "El de antes", c: "Otro", short: true, v: -2 }], ["pref", "general", { note: "Más ciencia", langs: ["es"], minutes: 30 }]]);
   await page.goto(link(DATA));
@@ -74,7 +76,7 @@ for (const [name, address, message] of [
 test("se puede decir que no (1.14)", async ({ page }) => {
   await page.goto(link(DATA));
   await page.getByRole("button", { name: "No añadir nada" }).click();
-  await expect(add(page)).toBeHidden();
+  await expect(page.getByRole("button", { name: "No añadir nada" })).toBeHidden();
   expect(page.url()).not.toContain("importar");
   expect(await saved(page)).toEqual({});
 });
