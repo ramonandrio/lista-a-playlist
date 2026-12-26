@@ -61,6 +61,13 @@ test("(1.7) vídeo: empieza solo en pequeño, tocar una fila lo amplía, nunca m
   await heard(page, () => rows(page).nth(1).locator(".open").click()); expect((await check()).height).toBeGreaterThan(330); await page.getByRole("button", { name: "Ver la lista" }).click(); expect((await check()).width).toBeLessThan(260);
   await heard(page, () => page.evaluate(() => window.__yt.end())); await expect(rows(page).nth(2)).toHaveClass(/now/); await page.locator(".player").getByRole("button", { name: "Cerrar" }).click(); await expect(page.locator(".player")).toBeHidden();
 });
+test("(1.7) un short que YouTube repite en bucle pasa al siguiente, y una sola vez", async ({ page }) => {
+  await list(page); const first = (await playing(page)).length; await page.evaluate(() => window.__yt.loop()); await expect(rows(page).nth(1)).toHaveClass(/now/); await page.waitForTimeout(700); expect((await playing(page)).length).toBe(first + 1);
+  await page.evaluate(() => window.__yt.at(59.9)); await expect(rows(page).nth(2)).toHaveClass(/now/); await page.evaluate(() => window.__yt.at(20)); await page.waitForTimeout(500); await expect(rows(page).nth(2)).toHaveClass(/now/);
+});
+test("(1.4) mientras se escribe, el menú de abajo se quita de en medio", async ({ page }) => {
+  await page.goto("/"); const tabs = page.locator("nav.tabs"), text = page.getByRole("textbox", { name: "Tu petición" }); await expect(tabs).toBeVisible(); await text.focus(); await expect(tabs).toBeHidden(); await text.blur(); await expect(tabs).toBeVisible(); await page.getByRole("slider", { name: "Duración" }).focus(); await expect(tabs).toBeVisible();
+});
 test("(1.7) vídeo reducido: pausa a mano y se amplía tocando el título; en horizontal tampoco baja de 200 × 200", async ({ page }) => {
   await list(page); const player = page.locator(".player"); await player.getByRole("button", { name: "Pausar" }).click(); await player.getByRole("button", { name: "Reproducir" }).click(); await expect(player.getByRole("button", { name: "Pausar" })).toBeVisible();
   const big = async () => { const s = await box(page.locator(".player .frame")); expect(s.width).toBeGreaterThanOrEqual(200); expect(s.height).toBeGreaterThanOrEqual(200); return s }; await page.setViewportSize({ width: 852, height: 393 }); await big(); await player.getByRole("button", { name: /^Ampliar/ }).click(); expect((await big()).height).toBeGreaterThan(380); await expect(player.getByRole("button", { name: "Siguiente" })).toBeInViewport(); expect(await tiny(page)).toEqual([]);
@@ -87,7 +94,7 @@ test("(1.8) resumen ampliado: votar, volver al anterior, moverse y leer el texto
 });
 test("(1.8) resumen ampliado: debajo está la lista; tocar uno anterior lo pone y sigue desde ahí", async ({ page }) => {
   // Cada resumen con un largo distinto, como en la realidad.
-  await page.route("**/api/voice", async r => { const reply = await r.fetch(), info = await reply.json(); info.script = "Palabras de prueba. ".repeat(5 + 9 * (parseInt(info.id.replace(/\D/g, "")) % 4)); return r.fulfill({ json: info }) });
+  await page.route("**/api/voice", async r => { try { const reply = await r.fetch(), info = await reply.json(); info.script = "Palabras de prueba. ".repeat(5 + 9 * (parseInt(info.id.replace(/\D/g, "")) % 4)); await r.fulfill({ json: info }) } catch {} }); // si la prueba acaba a media petición, no pasa nada
   await list(page); await page.getByRole("button", { name: "Resumen en español" }).click(); const mini = page.locator(".mini"), main = page.locator("main"), n = await rows(page).count(); for (const k of [2, 3, 4]){ await mini.getByRole("button", { name: "Siguiente" }).click(); await expect(mini).toContainText(`${k} de ${n}`) }
   await mini.getByRole("button", { name: /^Ampliar/ }).click(); await expect(main.getByRole("heading", { name: "La lista" })).toBeVisible(); await expect(rows(page)).toHaveCount(n); await expect(rows(page).nth(3)).toHaveClass(/now/); await expect(main).toContainText("Palabras de prueba"); expect(await tiny(page)).toEqual([]);
   await rows(page).nth(6).scrollIntoViewIfNeeded(); await page.evaluate(() => scrollBy(0, 200)); const place = async () => (await box(rows(page).nth(5))).y, before = await place(); await main.getByRole("button", { name: "Siguiente" }).click(); await expect(rows(page).nth(4)).toHaveClass(/now/); await expect(main.locator(".script")).toContainText("Palabras"); expect(Math.abs(await place() - before)).toBeLessThan(2);

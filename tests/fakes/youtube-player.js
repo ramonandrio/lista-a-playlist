@@ -1,5 +1,6 @@
 // Sustituye a https://www.youtube.com/iframe_api en las pruebas. Reproduce «vídeos» al instante y sin red.
 // - Un id que empiece por "bad" da el error 150 (no se puede reproducir fuera de YouTube).
+// - window.__yt.loop(): como los shorts de verdad, llega al final y vuelve a empezar sin avisar de que ha acabado.
 // - window.__yt.end() termina el vídeo actual; window.__yt.at(segundos) lo adelanta; window.__yt.log guarda lo que ha sonado.
 export const fakePlayer = `(() => {
   const S = {UNSTARTED:-1, ENDED:0, PLAYING:1, PAUSED:2, BUFFERING:3, CUED:5}, y = window.__yt = {log:[], player:null};
@@ -18,6 +19,6 @@ export const fakePlayer = `(() => {
     loadModule(){} unloadModule(){} getOption(m, k){ return k === "tracklist" ? [{languageCode:"en"}] : null } setOption(){}
     getIframe(){ return this.f } destroy(){ this.f.remove() }
   }
-  y.end = () => { y.player.t = 60; y.player.set(0) }; y.at = t => { y.player.t = t };
+  y.loop = () => { y.player.t = 59.9; setTimeout(() => { y.player.t = .1 }, 60) }; y.end = () => { y.player.t = 60; y.player.set(0) }; y.at = t => { y.player.t = t };
   window.YT = {Player, PlayerState:S, loaded:1}; setTimeout(() => window.onYouTubeIframeAPIReady?.(), 0);
 })();`;

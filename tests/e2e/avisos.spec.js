@@ -11,7 +11,7 @@ const source = (id, on = true) => ({ kind: "source", id, data: { name: "Canal " 
 const main = page => page.locator("main");
 const prepare = page => page.getByRole("button", { name: /^Preparar/ });
 const rows = page => page.locator("main .rows > li");
-const onFirstScreen = async page => { const b = await box(prepare(page)), nav = await box(page.locator("nav.tabs")); expect(b.y + b.height).toBeLessThanOrEqual(nav.y) };
+const onFirstScreen = async page => { await page.evaluate(() => document.activeElement?.blur()); /* mientras se escribe, el menú se esconde */ const b = await box(prepare(page)), nav = await box(page.locator("nav.tabs")); expect(b.y + b.height).toBeLessThanOrEqual(nav.y) };
 
 test("(3.3) el informativo de hoy sale arriba con su círculo y no echa «Preparar» de la pantalla", async ({ page }) => {
   await save(page, schedule(), program("manana-hoy"));

@@ -60,13 +60,25 @@ export function createVideoPlayer({ slot, queue, settings, on }){
     const v = id, go = () => { if (id !== v || !key || stopped || document.hidden || yt.getPlayerState() !== 2) return false; yt.playVideo(); on("back", {}); return true };
     if (!go()) setTimeout(go, 700);
   });
+  // YouTube repite los shorts en bucle y entonces no avisa de que han acabado: se mira el reloj, y al llegar al final (o al verlo volver a empezar) se pasa al siguiente.
+  let clock = 0, last = 0, closed = "";
+  function finish(){ if (closed === key) return; closed = key; on("done", { key }); step(1) }
+  function watchEnd(){
+    clearInterval(clock); last = 0;
+    clock = setInterval(() => {
+      if (!ready || !key || closed === key || yt.getPlayerState() !== 1) return;
+      const t = yt.getCurrentTime(), d = yt.getDuration();
+      if (d > 1 && (t >= d - .3 || (last >= d - 1.5 && t < 1))) return finish();
+      last = t;
+    }, 200);
+  }
   const events = {
     onReady(){ ready = true; if (!key) yt.stopVideo(); else { if (id !== events.first) yt.loadVideoById(id); watch() } },
     onStateChange({ data }){
       if (!key) return;
       if (data === 1){ errors = 0; stopped = false; clearTimeout(nudge); on("state", { playing: true }); awake(true); if (rated !== id) applyRate(); applySubs() }
       if (data === 2){ on("state", { playing: false }); if (!document.hidden) awake(false) }
-      if (data === 0){ on("done", { key }); step(1) }
+      if (data === 0) finish();
     },
     onPlaybackRateChange({ data }){ if (rated === id && data !== settings().rate) on("rate", { rate: data }) },
     onError({ data }){
@@ -79,7 +91,7 @@ export function createVideoPlayer({ slot, queue, settings, on }){
   // La primera vez tiene que llamarse desde un clic: si no, el móvil no deja que suene.
   function play(k){
     const cur = queue().find(x => x.key === k); if (!cur) return;
-    key = k; id = cur.id; rated = subbed = ""; stopped = false; on("play", { key: k });
+    key = k; id = cur.id; rated = subbed = ""; stopped = false; closed = ""; watchEnd(); on("play", { key: k });
     loadYT().then(() => {
       if (key !== k) return;
       if (yt){ if (ready){ yt.loadVideoById(id); watch() } return }
@@ -98,7 +110,7 @@ export function createVideoPlayer({ slot, queue, settings, on }){
     toggle(){ if (!ready) return; stopped = yt.getPlayerState() === 1; if (stopped) yt.pauseVideo(); else yt.playVideo() },
     pause(){ stopped = true; if (ready) yt.pauseVideo() },
     refresh(){ if (ready && key){ applyRate(); subbed = ""; applySubs() } }, // tras cambiar la velocidad o los subtítulos
-    close(){ clearTimeout(nudge); clearTimeout(subTimer); awake(false); key = null; if (ready) yt.stopVideo() },
+    close(){ clearInterval(clock); clearTimeout(nudge); clearTimeout(subTimer); awake(false); key = null; if (ready) yt.stopVideo() },
     get key(){ return key },
   };
 }

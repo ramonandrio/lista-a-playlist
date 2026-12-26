@@ -61,5 +61,9 @@ async function open(){
   const screen = await module.default({ params: pattern.exec(to)?.slice(1) || [], go }); if (mine !== turn) return screen.leave?.();
   show(screen); scrollTo(0, scrolls.get(to) || 0);
 }
+// Con el teclado abierto, el menú de abajo se quedaría flotando encima de la página: se esconde mientras se escribe.
+const typing = e => e.target.matches?.("textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button])");
+addEventListener("focusin", e => { if (typing(e)) document.body.classList.add("typing") });
+addEventListener("focusout", e => { if (typing(e)) document.body.classList.remove("typing") });
 addEventListener("hashchange", open);
 open();
