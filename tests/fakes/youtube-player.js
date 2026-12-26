@@ -19,6 +19,6 @@ export const fakePlayer = `(() => {
     loadModule(){} unloadModule(){} getOption(m, k){ return k === "tracklist" ? [{languageCode:"en"}] : null } setOption(){}
     getIframe(){ return this.f } destroy(){ this.f.remove() }
   }
-  y.loop = () => { y.player.t = 59.9; setTimeout(() => { y.player.t = .1 }, 60) }; y.end = () => { y.player.t = 60; y.player.set(0) }; y.at = t => { y.player.t = t };
+  y.loop = () => { y.player.t = 59; setTimeout(() => { y.player.t = .1 }, 500) }; /* el reloj de verdad avanza seguido: se le ve cerca del final antes de volver a empezar */ y.end = () => { y.player.t = 60; y.player.set(0) }; y.at = t => { y.player.t = t };
   window.YT = {Player, PlayerState:S, loaded:1}; setTimeout(() => window.onYouTubeIframeAPIReady?.(), 0);
 })();`;

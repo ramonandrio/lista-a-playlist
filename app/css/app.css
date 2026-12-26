@@ -57,3 +57,4 @@ body:has(>#tabs[hidden]){--tabs:0px} /* sin menú (modo coche), el vídeo baja h
 .lead>.fine{margin-top:-10px;font-size:14px} /* el precio de los resúmenes, pegado a su selector */
 .welcome{padding-bottom:24px}.welcome .section .stack{padding-top:14px}.ask-title{font-size:20px;font-weight:500;letter-spacing:-.01em}.welcome .hero{padding-top:28px} /* la primera vez */
 @media(max-width:899px){body.typing .tabs{display:none}} /* móvil: mientras se escribe, sin menú encima del teclado */
+.copies{display:flex;flex-wrap:wrap;gap:0 24px} /* resumen ampliado: copiar el texto */

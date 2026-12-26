@@ -4,7 +4,7 @@ import { isAllowed, login, logout, pairing } from "./auth.js";
 import { cached, count, docsSince, putDocs } from "./store.js";
 import { quotaDay } from "./clock.js";
 import { orFetch, spending } from "./openrouter.js";
-import { makeVoice, sendAudio, VIDEO_ID } from "./voice.js";
+import { makeVoice, scripts, sendAudio, VIDEO_ID } from "./voice.js";
 import { Problem, SEARCHES, youtube } from "./youtube.js";
 import { findChannel, freshVideos, refreshSources } from "./sources.js"; // etapa 2
 import { podcast, startMorning, tick } from "./podcast.js"; // etapa 3
@@ -36,6 +36,7 @@ async function api(request, env, url){
     return new Response(r.body, { status: r.status === 401 ? 424 : r.status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
   if (area === "ai" && name === "models" && is("GET")) return new Response((await orFetch(env, "/models")).body, { headers: { "Content-Type": "application/json", "Cache-Control": "private, max-age=86400" } });
+  if (area === "scripts" && is("POST")) return json({ scripts: await scripts(env, (await request.json()).ids) });
   if (area === "voice" && is("POST")){ const v = await request.json(); if (!VIDEO_ID.test(v.id || "")) throw new Problem(400, "id", "Ese vídeo no vale."); return json(await makeVoice(env, v)) }
   if (area === "voice" && (is("GET") || is("HEAD")) && VIDEO_ID.test(name?.replace(/\.mp3$/, "") || "")) return sendAudio(request, env, `voz/${name.replace(/\.mp3$/, "")}.mp3`);
   if (area === "logout" && is("POST")) return logout(request);

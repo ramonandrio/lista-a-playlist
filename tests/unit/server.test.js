@@ -59,3 +59,8 @@ test("entrar con un enlace: vale una vez, y solo lo puede crear quien ya está d
   const ok = await enter(token); assert.equal(ok.status, 200); const cookie = ok.headers.get("Set-Cookie").split(";")[0]; assert.equal((await go("/api/config", { anon: true, headers: { Cookie: cookie } })).status, 200);
   assert.equal((await enter(token)).status, 401, "la segunda vez ya no vale");
 });
+test("textos de los resúmenes ya hechos: no genera ninguno y no acepta identificadores raros", async () => {
+  const { go, calls, env } = await setup({}); await env.AUDIO.put("voz/jNQXAC9IVRw.json", JSON.stringify({ id: "jNQXAC9IVRw", script: "Uno." }));
+  const r = await go("/api/scripts", { method: "POST", body: { ids: ["jNQXAC9IVRw", "aaaaaaaaaaa", "../x", 7] } }); assert.deepEqual(await r.json(), { scripts: { jNQXAC9IVRw: "Uno." } }); assert.equal(calls.length, 0);
+  assert.equal((await go("/api/scripts", { method: "POST", anon: true, body: { ids: [] } })).status, 401);
+});

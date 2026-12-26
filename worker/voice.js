@@ -25,6 +25,12 @@ export async function makeVoice(env, video){
   await env.AUDIO.put(`voz/${video.id}.json`, JSON.stringify(info), TTL); // el .json se guarda al final: si existe, el audio también
   return { ...info, cached: false };
 }
+// Los textos de los resúmenes que ya están hechos, sin generar ninguno. ids: hasta 60 vídeos. Devuelve {id: texto}.
+export async function scripts(env, ids){
+  const wanted = [...new Set((Array.isArray(ids) ? ids : []).filter(id => VIDEO_ID.test(id || "")))].slice(0, 60);
+  const found = await Promise.all(wanted.map(id => env.AUDIO.get(`voz/${id}.json`, "json")));
+  return Object.fromEntries(found.filter(Boolean).map(v => [v.id, v.script]));
+}
 export async function sendAudio(request, env, key){
   const bytes = await env.AUDIO.get(key, "arrayBuffer");
   return bytes ? audioResponse(request, bytes, { etag: key + "-" + bytes.byteLength }) : new Response("No existe", { status: 404 });

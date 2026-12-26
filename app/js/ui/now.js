@@ -1,14 +1,37 @@
 // El resumen que suena, ampliado (#/sonando).
-import { playback, retry, seek, start } from "../playback.js";
+import { chosen, playback, retry, seek, start } from "../playback.js";
+import { api } from "../api.js";
 import { docs } from "../session.js";
 import { ago } from "../core/text.js";
 import { sleep } from "../sleep.js";
-import { h, iconButton, swap } from "./dom.js";
+import { h, iconButton, say, swap } from "./dom.js";
 import { progress } from "./scale.js";
 import { follow, isFollowed, unfollow } from "./item-menu.js";
 import { rows } from "./list.js";
 import { controls, hasFailed, moreTool, position, rateTool, tool } from "./players.js";
 import { sleepTool } from "./sleep-sheet.js";
+
+/* ---------- Copiar los textos, para usarlos fuera ---------- */
+const block = (version, script) => `${version.title}\n${version.channel} · https://www.youtube.com/watch?v=${version.id}\n\n${script}`;
+// El iPhone solo deja copiar dentro del toque: se le da ya el texto «que llegará», y lo espera él.
+async function copy(text){
+  try { await navigator.clipboard.write([new ClipboardItem({ "text/plain": Promise.resolve(text).then(t => new Blob([t], { type: "text/plain" })) })]) }
+  catch { await navigator.clipboard.writeText(await text) }
+}
+async function copyOne(n){
+  try { await copy(block(playback.current(), n.info.script)); say("Texto copiado.") } catch { say("No se ha podido copiar. Mantén pulsado el texto y cópialo a mano.") }
+}
+// Solo los que ya están hechos: generar los demás costaría dinero.
+async function copyAll(n){
+  const list = docs.get("list", n.id), versions = list.items.filter(i => i.on).map(chosen); let count = 0;
+  const text = api("/api/scripts", { method: "POST", body: { ids: versions.map(v => v.id) } }).then(({ scripts }) => {
+    const done = versions.filter(v => scripts[v.id]); count = done.length;
+    if (!count) throw new Error("ninguno");
+    return [list.name, ...done.map(v => block(v, scripts[v.id]))].join("\n\n———\n\n");
+  });
+  try { await copy(text); say(count === versions.length ? `Copiados los ${count} resúmenes.` : `Copiados ${count} de ${versions.length}. Los demás aún no se han generado.`) }
+  catch { say("No se ha podido copiar los resúmenes. Prueba otra vez.") }
+}
 
 function watchVideo(n){
   start("list", n.id, { key: n.key, mode: "video" });
@@ -67,7 +90,10 @@ export default function sounding({ go }){
   }
   function drawScript(n){
     const text = n.info?.script;
-    swap(script, text && [h("p", {}, text), h("p", { class: "soft" }, "Resumen hecho con IA. Puede tener errores.")]);
+    swap(script, text && [h("p", {}, text), h("p", { class: "soft" }, "Resumen hecho con IA. Puede tener errores."),
+      h("div", { class: "copies" },
+        h("button", { type: "button", class: "link", "data-key": "copy", onclick: () => copyOne(n) }, "Copiar el texto"),
+        h("button", { type: "button", class: "link", "data-key": "copy-all", onclick: () => copyAll(n) }, "Copiar los de toda la lista"))]);
   }
   // La lista, para volver a uno anterior o saltar a otro. Al elegirlo se sube, para ver qué suena y leerlo.
   function drawQueue(n){
